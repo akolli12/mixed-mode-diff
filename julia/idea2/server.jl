@@ -5,7 +5,8 @@
 #   {"cmd": "setup", "family": "channels", "N": 64, "train": [1,2,3,4], "val": [5,6,7,8],
 #    "levels": "every_other" | "all" | [..], "m": 30, "maxit": 500}
 #   {"cmd": "evaluate", "code": "...", "frame": "precond" | "solver", "tune": true, "tune_steps": 25}
-#       compile -> (tune θ with Enzyme gradients, gradient report) -> validation iterations
+#       compile -> prepare -> cost check -> (tune θ with Enzyme gradients, gradient report)
+#       -> validation iterations and work
 #   {"cmd": "test", "code": "...", "frame": "...", "theta": [...], "instances": [..], "maxit": 1000}
 #       iterations on the test split at every contrast level
 # Every reply has "ok"; a failed candidate reports the stage it failed at and the error.
@@ -27,6 +28,8 @@ clean(x) = x
 
 # Shown to the LLM first (its error text is truncated), when Enzyme fails on a candidate.
 const AD_HINT = "Automatic differentiation failed. This usually means a matrix factorisation, inverse or decomposition (lu, inv, \\, qr, eigen, svd, cholesky) is inside setup/init/precond!/step!, or is applied in a way Enzyme cannot differentiate. Move it into prepare(P), which is not differentiated, and in the other functions use its result through mul! (an inverse) or ldiv! (a Cholesky factor). Details: "
+
+const MAX_PREPARE_SECONDS = 60.0   # prepare for all training + validation problems together
 
 short_error(err) = first(sprint(showerror, err), 1500) * (get(ENV, "MMD_DEBUG", "") == "1" ? sprint(Base.show_backtrace, catch_backtrace()) : "")
 
@@ -58,6 +61,16 @@ function evaluate(c::Candidate, tune_it::Bool, steps::Int)
         for P in TRAIN; prepared(c, P); end
         for P in VAL; prepared(c, P); end
         out["prepare_seconds"] = time() - t_prep
+        out["prepare_seconds"] > MAX_PREPARE_SECONDS &&
+            error(@sprintf("prepare took %.0f s for the %d training and validation problems; the limit is %.0f s. Make prepare cheaper (e.g. a smaller coarse space).",
+                           out["prepare_seconds"], length(TRAIN) + length(VAL), MAX_PREPARE_SECONDS))
+        stage = "cost check"
+        fname = c.frame == "precond" ? "precond!" : "step!"
+        cost = cost_per_iteration(c, c.theta0, VAL[end]; limit = MAX_COST)
+        out["cost_check"] = cost
+        cost > MAX_COST &&
+            error(@sprintf("one call of %s costs about %.0f matrix-vector products with A (matvec!); the limit is %.0f, and the score counts this cost. Dense matrices with n rows (such as a dense n x n_c prolongation) are the usual cause: store prolongation and restriction as index or index/weight vectors instead.",
+                           fname, cost, MAX_COST))
         stage = "tuning"
         if tune_it
             best, history, g_start = tune(c, TRAIN, m; steps = steps)

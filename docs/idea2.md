@@ -41,9 +41,9 @@ so we know where AMG-PCG struggles. These are the reference curves for Part 2.
      program widen UPPER for it; does it drop parameters marked "no effect").
 
 ### Step 3: Part 2 — beat the state of the art (strongest available model)
-1. **Count work, not only iterations.** Add to `evaluate_iterations` (and to the
-   baselines) the total cost of setup + solve in matvec equivalents, or Julia runtime,
-   so a program cannot win by doing a lot of work per iteration.
+1. **Count work, not only iterations.** Done for the search (score = mean log10 of
+   iterations × (1 + cost per iteration in matvecs); see "How the loop works"); still to
+   do for the baselines, so they are compared in the same units.
 2. **Strong seeds** in `julia/idea2/seeds/`: a symmetric Gauss–Seidel preconditioner and a
    two-level smoothed-aggregation AMG, written in plain Julia within the rules (θ = smooth knobs only,
    e.g. smoothing weights; discrete choices such as the coarsening fixed in `setup`).
@@ -119,6 +119,9 @@ One iteration of `search.py`:
    ` ```julia ` block of the reply.
 3. Send it to Julia (`{"cmd": "evaluate"}`), which:
    - **loads** it into a fresh module (`load_candidate`) and checks the interface,
+   - runs `prepare` for every problem (limit 60 s in total) and a **cost check**: one call
+     of `precond!`/`step!` timed against one `matvec!` (`cost_per_iteration`); a program
+     costing more than `MAX_COST` = 50 matvecs is rejected at once with that number,
    - **tunes θ** (`tune`): projected Adam, 25 steps, on the training loss = mean over
      training problems of log10(‖r_m‖/‖b‖) after m = 30 iterations, gradients from Enzyme
      (`loss_and_grad`),
@@ -127,8 +130,12 @@ One iteration of `search.py`:
      training loss per contrast level; an Enzyme vs finite-difference check,
    - **scores** on validation (`evaluate_iterations`): iterations to ‖r‖/‖b‖ ≤ 1e-8 per
      problem, capped at `--maxit` (500); for runs that hit the cap the count is
-     extrapolated from the convergence rate (`effective_iterations`). **Score = mean
-     log10 iterations; lower is better.**
+     extrapolated from the convergence rate (`effective_iterations`). Work per problem =
+     prepare + setup/init + effective iterations × (1 + cost), in matvec equivalents
+     (prepare and setup timed once per problem against `matvec!`). **Score = mean log10 work;
+     lower is better.** The iteration-only score is kept as `iteration_score` (Phase 1a,
+     run on 2026-11-17, was scored by iterations only, and its best programs won with
+     iterations costing up to thousands of matvecs).
 4. Log the row; if the score beats the best, the new program becomes the parent.
 5. A failure (no code block, does not compile, crashes, times out after `--timeout` s,
    empty LLM answer) is logged with its stage and error, and the error is shown to the LLM

@@ -131,6 +131,29 @@ def get_coder(spec):
 
 REQUIRED = ("THETA0", "LOWER", "UPPER", "THETA_NAMES")
 
+# API errors that mean the connection or the provider is briefly down, not that the model failed.
+TRANSIENT = ("Connection error", "APIConnectionError", "ServiceUnavailable", "RateLimit", "502", "503", "504")
+MAX_OUTAGE_SECONDS = 1800
+
+
+def ask(coder, user_p, sys_p):
+    """One LLM call. A network or provider outage (TRANSIENT) is waited out, with growing pauses,
+    for up to MAX_OUTAGE_SECONDS, so it does not use up one of the run's calls; any other error,
+    or an outage that lasts longer, is raised and counts as a failed call."""
+    waited, pause = 0, 30
+    while True:
+        try:
+            return coder.lite_llm_generate(user_p, system_prompt=sys_p)
+        except Exception as err:
+            text = f"{type(err).__name__}: {err}"
+            if not any(t in text for t in TRANSIENT) or waited >= MAX_OUTAGE_SECONDS:
+                raise
+            print(f"  API unavailable ({text[:120]}); waiting {pause} s and asking again "
+                  f"(not counted as a call)", flush=True)
+            time.sleep(pause)
+            waited += pause
+            pause = min(2 * pause, 300)
+
 
 def extract_code(reply):
     """The last complete program in the reply: a ```julia block that defines THETA0, LOWER, UPPER,
@@ -208,7 +231,8 @@ def main():
     seed = best = {"iteration": 0, "code": seed_code, "eval": ev}
     log({"iteration": 0, "parent": None, "reply": None, "code": seed_code, "eval": ev, "score": score_of(ev),
          "best_score": score_of(ev)})
-    print(f"[0] starting program: score {score_of(ev):.3f} ({ev['seconds']:.0f} s)", flush=True)
+    print(f"[0] starting program: score {score_of(ev):.3f} (cost {1 + ev['val']['cost_per_iteration']:.1f} "
+          f"matvecs per iteration; {ev['seconds']:.0f} s)", flush=True)
 
     history, last_failure = [], None
     for it in range(1, 0 if args.seed_only else args.iterations + 1):
@@ -216,7 +240,7 @@ def main():
         sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels)
         user_p = user_prompt(args.mode, best, levels, last_failure, history)
         try:
-            reply = coder.lite_llm_generate(user_p, system_prompt=sys_p)
+            reply = ask(coder, user_p, sys_p)
         except Exception as err:          # API failure or empty answer: counts as a used call
             reply = None
             ev = {"ok": False, "stage": "asking the model", "error": f"{type(err).__name__}: {err}"}
@@ -242,7 +266,8 @@ def main():
              "calls": coder.calls, "prompt_tokens": coder.prompt_tokens, "completion_tokens": coder.completion_tokens})
         if improved:
             best = {"iteration": it, "code": code, "eval": ev}
-        status = f"score {s:.3f}" if ev.get("ok") else f"failed while {ev['stage']}"
+        status = (f"score {s:.3f} (cost {1 + ev['val']['cost_per_iteration']:.1f} matvecs per iteration)"
+                  if ev.get("ok") else f"failed while {ev['stage']}")
         print(f"[{it}] {status}{'  NEW BEST' if improved else ''}   best {score_of(best['eval']):.3f} "
               f"(iteration {best['iteration']}); {time.time() - t0:.0f} s", flush=True)
 
@@ -253,7 +278,9 @@ def main():
                         "instances": args.test, "maxit": args.maxit}, timeout=max(args.timeout, 3600))
         test[label] = {"iteration": prog["iteration"], "theta": prog["eval"]["theta"], **r}
         if r.get("ok"):
-            print(f"  {label}: test score {r['score']}; median iterations by contrast "
+            print(f"  {label}: test score {r['score']:.3f} (mean log10 work; iterations only: "
+                  f"{r['iteration_score']:.3f}); cost per iteration {1 + r['cost_per_iteration']:.1f} matvecs; "
+                  f"median iterations by contrast "
                   f"{ {k: round(v) for k, v in r['median_iterations_by_contrast'].items()} }", flush=True)
         else:
             print(f"  {label}: test failed: {r}", flush=True)

@@ -25,7 +25,11 @@
 #
 # P is a DiffusionProblem (below). Training loss: mean over training instances of
 # log10(‖r_m‖/‖b‖) after m iterations, differentiated with Enzyme. Evaluation: iterations
-# to ‖r‖/‖b‖ ≤ TOL, per contrast level.
+# to ‖r‖/‖b‖ ≤ TOL, per contrast level, and the WORK this takes, in matvec! equivalents:
+# fixed + iterations × (1 + cost), where cost is the time of one precond!/step! call and
+# fixed the time of prepare plus setup/init (both once per problem), each divided by the
+# time of one matvec!. The selection score is mean log10 work, so a method cannot win by
+# making each iteration, or its setup, as expensive as a direct solve.
 
 using Enzyme
 using LinearAlgebra
@@ -35,6 +39,12 @@ using SparseArrays
 using Statistics
 
 const TOL = 1e-8
+
+# One BLAS thread: candidates' dense products (mul!, ldiv!) would otherwise run multithreaded
+# while matvec! does not, which makes dense work look cheaper than it is and makes the cost
+# measurement depend on how busy the machine is (several runs at once share the cores).
+LinearAlgebra.BLAS.set_num_threads(1)
+const MAX_COST = 50.0        # a candidate whose precond!/step! costs more matvec!s than this is rejected
 
 # ---------------------------------------------------------------- problems
 
@@ -190,6 +200,63 @@ function effective_iterations(its, res, maxit)
     return min(maxit * log10(TOL) / log10(res), 100.0 * maxit)
 end
 
+"""Seconds per call of f(), timed over enough calls to take at least `target` seconds."""
+function seconds_per_call(f; target = 0.01)
+    k = 1
+    while true
+        t = @elapsed for _ in 1:k
+            f()
+        end
+        (t >= target || k >= 2^16) && return t / k
+        k *= 2
+    end
+end
+
+"""Seconds per matvec! on problem P (minimum over `reps` timings)."""
+function matvec_seconds(P; reps = 3)
+    x = randn(P.n); y = zeros(P.n)
+    mv() = matvec!(y, P, x)
+    mv()
+    return minimum(seconds_per_call(mv) for _ in 1:reps)
+end
+
+"""Cost of one call of the candidate's precond! / step! on problem P, in matvec! equivalents:
+time per call divided by time per matvec!, both timed back to back in this process (so the
+ratio is much less sensitive to machine load than either time), alternating, minimum
+over `reps` repeats. Stops early once the cost is clearly above `limit`. The fixed part of an
+iteration (one matvec! plus a few vector operations in CG or the residual update) is
+counted as 1 by the caller."""
+function cost_per_iteration(c, θ, P; reps = 5, limit = Inf)   # c::Candidate (defined below)
+    C = prepared(c, P)
+    S = c.f1(P, C, θ)
+    x = randn(P.n); y = zeros(P.n); yv = zeros(P.n); xs = zeros(P.n)
+    mv() = matvec!(yv, P, x)
+    app = c.frame == "precond" ? (() -> c.f2(y, x, P, S, θ)) : (() -> c.f2(xs, x, P, S, θ))
+    mv(); app()                                     # compile and warm up
+    # the two timings alternate, so both see the same machine conditions; minimum of each
+    t_mv, t_app = Inf, Inf
+    for _ in 1:reps
+        t_mv = min(t_mv, seconds_per_call(mv; target = 0.02))
+        t_app = min(t_app, seconds_per_call(app; target = 0.02))
+        t_app / t_mv > 3 * limit && break           # clearly too expensive: no need to repeat
+    end
+    return t_app / t_mv
+end
+
+"""Fixed work per problem, in matvec! equivalents: prepare (the median of its recorded
+times over `probs`, so the first call's compilation does not count) plus one setup/init
+call (timed warm)."""
+function fixed_cost(c, θ, probs)
+    for P in probs
+        prepared(c, P)
+    end
+    t_mv = matvec_seconds(first(probs))
+    t_prep = median([c.prep_time[P] for P in probs])
+    P = first(probs); C = prepared(c, P)
+    t_setup = seconds_per_call(() -> c.f1(P, C, θ))
+    return (prepare = t_prep / t_mv, setup = t_setup / t_mv)
+end
+
 # ---------------------------------------------------------------- loading a candidate
 
 struct Candidate
@@ -198,6 +265,7 @@ struct Candidate
     f2::Function                 # precond! / step!
     prep::Function               # prepare(P) -> C, or P -> nothing if the code has none
     cache::IdDict{Any,Any}       # prepare's result per problem, computed once
+    prep_time::IdDict{Any,Float64}  # seconds prepare took per problem
     theta0::Vector{Float64}
     lower::Vector{Float64}
     upper::Vector{Float64}
@@ -221,20 +289,20 @@ function load_candidate(code::String, frame::String)
     Base.include_string(mod, CANDIDATE_PRELUDE * code, "candidate.jl")
     need = frame == "precond" ? (:setup, :precond!) : (:init, :step!)
     for s in (:THETA0, :LOWER, :UPPER, need...)
-        isdefined(mod, s) || error("the code must define `$s` for the $frame interface")
+        Base.invokelatest(isdefined, mod, s) || error("the code must define `$s` for the $frame interface")
     end
-    θ0 = Float64.(collect(getfield(mod, :THETA0)))
-    lo = Float64.(collect(getfield(mod, :LOWER)))
-    hi = Float64.(collect(getfield(mod, :UPPER)))
+    θ0 = Float64.(collect(Base.invokelatest(getfield, mod, :THETA0)))
+    lo = Float64.(collect(Base.invokelatest(getfield, mod, :LOWER)))
+    hi = Float64.(collect(Base.invokelatest(getfield, mod, :UPPER)))
     length(θ0) == length(lo) == length(hi) || error("THETA0, LOWER and UPPER must have the same length")
     all(lo .<= hi) || error("every LOWER must be ≤ the matching UPPER")
     all(lo .<= θ0 .<= hi) || error("THETA0 must lie within [LOWER, UPPER]")
-    names = isdefined(mod, :THETA_NAMES) ? String.(collect(getfield(mod, :THETA_NAMES))) :
+    names = Base.invokelatest(isdefined, mod, :THETA_NAMES) ? String.(collect(Base.invokelatest(getfield, mod, :THETA_NAMES))) :
                                            ["θ[$i]" for i in eachindex(θ0)]
     length(names) == length(θ0) || (names = ["θ[$i]" for i in eachindex(θ0)])
-    f1 = getfield(mod, need[1])
-    if isdefined(mod, :prepare)
-        prep = getfield(mod, :prepare)
+    f1 = Base.invokelatest(getfield, mod, need[1])
+    if Base.invokelatest(isdefined, mod, :prepare)
+        prep = Base.invokelatest(getfield, mod, :prepare)
         takes_args(f1, 3) ||
             error("the code defines prepare(P), so `$(need[1])` must take three arguments: $(need[1])(P, C, θ)")
         f1_3 = f1
@@ -244,11 +312,20 @@ function load_candidate(code::String, frame::String)
             error("`$(need[1])` must take (P, θ), or (P, C, θ) together with a prepare(P) function")
         f1_3 = (P, C, θ) -> f1(P, θ)
     end
-    return Candidate(frame, f1_3, getfield(mod, need[2]), prep, IdDict{Any,Any}(), θ0, lo, hi, names, mod)
+    return Candidate(frame, f1_3, Base.invokelatest(getfield, mod, need[2]), prep, IdDict{Any,Any}(), IdDict{Any,Float64}(),
+                     θ0, lo, hi, names, mod)
 end
 
-"""prepare's result for problem P, computed once per candidate and problem, outside AD."""
-prepared(c::Candidate, P) = get!(() -> Base.invokelatest(c.prep, P), c.cache, P)
+"""prepare's result for problem P, computed once per candidate and problem, outside AD.
+The time it took is kept in c.prep_time, for the work count."""
+function prepared(c::Candidate, P)
+    haskey(c.cache, P) && return c.cache[P]
+    t0 = time()
+    C = Base.invokelatest(c.prep, P)
+    c.prep_time[P] = time() - t0
+    c.cache[P] = C
+    return C
+end
 
 runner(c::Candidate) = c.frame == "precond" ? run_precond : run_solver
 counter(c::Candidate) = c.frame == "precond" ? iterations_precond : iterations_solver
@@ -354,6 +431,8 @@ end
 
 function evaluate_iterations(c::Candidate, θ, probs, maxit)
     count_f = counter(c)
+    # cost per iteration: the mean over the first and last problem (lowest and highest contrast)
+    cost = mean(cost_per_iteration(c, θ, P) for P in unique([first(probs), last(probs)]))
     eff = Dict{String,Vector{Float64}}()
     resid = Dict{String,Vector{Float64}}()
     converged = Dict{String,Int}()
@@ -368,9 +447,16 @@ function evaluate_iterations(c::Candidate, θ, probs, maxit)
         converged[key] = get(converged, key, 0) + (its <= maxit)
     end
     seconds = time() - t0
-    # Selection score: mean log10 effective iterations (lower is better).
-    score = mean(log10(e) for v in values(eff) for e in v)
+    # Selection score: mean log10 work = fixed + effective iterations × (1 + cost), in
+    # matvec! equivalents (lower is better). The iteration-only score is kept for comparison.
+    fixed = fixed_cost(c, θ, probs)
+    work = Dict(k => [fixed.prepare + fixed.setup + e * (1 + cost) for e in v] for (k, v) in eff)
+    iteration_score = mean(log10(e) for v in values(eff) for e in v)
+    score = mean(log10(w) for v in values(work) for w in v)
     return Dict("median_iterations_by_contrast" => Dict(k => median(v) for (k, v) in eff),
+                "median_work_by_contrast" => Dict(k => median(v) for (k, v) in work),
+                "cost_per_iteration" => cost, "iteration_score" => iteration_score,
+                "prepare_cost" => fixed.prepare, "setup_cost" => fixed.setup,
                 "converged_by_contrast" => converged,
                 "problems_per_contrast" => Dict(k => length(v) for (k, v) in eff),
                 "median_final_residual_by_contrast" => Dict(k => median(v) for (k, v) in resid),

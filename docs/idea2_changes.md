@@ -1,8 +1,9 @@
 # Changes to the Idea 2 code after the first Kimi pilots
 
 Notes for Artemis on what was changed in the Idea 2 code (and in `python/idea1/llm.py`),
-why, and how to check it. Nothing here is committed yet. All of the changes are backward
-compatible: the seeds and any program without `prepare` behave exactly as before.
+why, and how to check it. Round 1 (below) is committed (f6592fd); round 2 (the work-based
+score, at the end) is not yet. Round 1 is backward compatible: the seeds and any program
+without `prepare` behave exactly as before. Round 2 changes the score of every program.
 
 ## Why: what the pilots showed
 
@@ -127,3 +128,162 @@ Expected: runs end to end as before (results now also have `prepare_seconds`).
 
 Then rerun the Kimi pilots as `pilot3-channels64-precond-ours` and
 `pilot3-channels64-solver-ours` (`docs/idea2_runs.md`, steps 2–3).
+
+---
+
+# Round 2 (2026-11-18): scoring by work instead of iterations
+
+## Why
+
+Phase 1a (step 5: `channels`, `precond`, 3 modes × 3 repeats, 20 calls each) was scored
+by mean log10 iterations. Every run "improved" a lot (test 2.71 → 0.73–1.96), but the best
+programs built dense multilevel coarse spaces (dense n × n_c prolongations with n_c up to
+1024, often 3–4 levels, each factorised in `prepare`). Their iterations cost 15× to
+24,000× the starting program's, so every one of the 9 best programs was **slower** than the
+tuned starting program in wall-clock time (1.7× to 190×). The score rewarded near-direct
+solvers. It also caused most failures: 36 of the 59 failed candidates were programs too
+slow to finish in 900 s, which cost 15 minutes each and told the LLM only "took longer
+than 900 s". `ours` was hit hardest (24 timeouts vs 10 for `score_only` and 3 for
+`llm_only`). The round-1 results are kept in `results/idea2/iteration-score/`.
+
+## What changed
+
+**`julia/idea2/harness.jl`**
+- Header: describes the work-based score.
+- `const MAX_COST = 50.0`: the most matvecs one `precond!`/`step!` call may cost.
+- `BLAS.set_num_threads(1)`: the first check run measured the dense test program at 46.8
+  matvecs at the cost check and about 210 later in the same run. Multithreaded BLAS makes
+  dense products look cheaper than they are (matvec! is single-threaded), and how much
+  cheaper depends on what else is running. With one thread the measured cost reflects the
+  work done and is stable across runs started side by side.
+- New `seconds_per_call(f; target)`: times `f()` over enough calls to take ≥ 10 ms.
+- New `cost_per_iteration(c, θ, P; reps = 3, limit = Inf)`: runs `setup`/`init`, then times
+  one `precond!`/`step!` call and one `matvec!` back to back in the same process, and
+  returns the ratio (minimum over 3 repeats). A ratio of two timings taken together is
+  much less sensitive to machine load (e.g. three runs at once) than wall-clock time.
+  Stops repeating once the cost is clearly above `limit`. Exact operation counts are not
+  possible for arbitrary LLM code, hence timing.
+- `evaluate_iterations`: computes the cost (mean over the first and last problem, i.e.
+  lowest and highest contrast). Work per problem = effective iterations × (1 + cost); the
+  1 is the fixed part of an iteration (one `matvec!` plus a few vector operations in CG or
+  the residual update). **`score` is now mean log10 work** (= the old score +
+  log10(1 + cost)). New fields: `iteration_score` (the old score, kept for the paper),
+  `cost_per_iteration`, `median_work_by_contrast`. The `test` command uses the same
+  function, so test scores are work-based too.
+- Enzyme tuning of θ is unchanged: cost per iteration comes from the program's structure,
+  which the LLM chooses, not from θ.
+
+**`julia/idea2/server.jl`**
+- `MAX_PREPARE_SECONDS = 60`: `prepare` for all training + validation problems together
+  must finish within 60 s (pilot programs took about 1 s).
+- New stage **"cost check"** between "prepare" and "tuning": measures the cost at THETA0
+  on one validation problem; above `MAX_COST` the candidate fails at once with a message
+  giving the measured cost, the limit, and the usual cause (dense matrices with n rows; use
+  index vectors). This replaces most 15-minute timeouts with an immediate, actionable
+  error, and the cost is stored as `cost_check`.
+
+**`python/idea2/prompts.py`**
+- Goal: "as little work as possible", with work defined as iterations × (1 + cost), cost
+  being one call of `precond!`/`step!` in matrix-vector products; "fewer iterations only
+  help if each iteration stays cheap".
+- The old rule "no dense n x n matrices" is replaced by: programs above 50 matvecs are
+  rejected; no dense matrices with n rows or columns (e.g. a dense n × n_c prolongation),
+  store prolongation/restriction as index or index/weight vectors; small dense coarse
+  matrices are fine; `prepare` time is not counted but must stay within about a minute.
+- `MAX_COST = 50` (must match `harness.jl`) and `APPLIED` (frame → function name).
+- Feedback (all three modes alike): the cost per iteration, and a "median work" column in
+  the validation table; the score is described as mean log10 work.
+
+**`python/idea2/search.py`**: progress lines show the cost per iteration; the test lines
+show the work score, the iteration-only score and the cost.
+
+**Tests**
+- New `julia/idea2/tests/precond_twolevel_dense.jl`: additive two-level preconditioner
+  with a dense n × n_c prolongation (2 × 2 aggregates), the round-1 pattern. Expected cost
+  above 50, so `check_harness.jl` only scores it.
+- New `julia/idea2/tests/precond_twolevel_index.jl`: the same idea with 4 × 4 aggregates
+  stored as an index vector; expected cost of a few matvecs.
+- `check_harness.jl` runs both, prints every program's cost, and prints the work score
+  next to the iteration-only score.
+
+**Docs**: `docs/idea2.md` (loop description, work score, Part 2 item 1),
+`docs/idea2_runs.md` (step 5 rerun note, step 14 marked done for the harness, round-1 runs
+renamed `iteration-score/…`).
+
+## How to check
+
+```
+julia --project=julia julia/idea2/check_harness.jl channels 64
+```
+Expected: the seeds and the two `prepare` tests behave as before (same iteration
+numbers); the seeds cost about 1–3 matvecs; `precond_twolevel_index.jl` costs a few
+matvecs; `precond_twolevel_dense.jl` costs more than 50 and is reported as rejected.
+
+Then the mock loop, and a short Kimi pilot (`--iterations 5`, name `pilot5-…`) to see the
+cost check and the new feedback in action before rerunning step 5.
+
+---
+
+# Round 3 (2026-11-21): prepare and setup count as work; API outages no longer use up calls
+
+## Why
+
+Phase 1a round 2 (work score) showed a new loophole: the work score counted only the
+iterations, so a program could move expensive work into `prepare` (large factorisations)
+and need very few iterations. `score_only`-r1, for example, used 0.13× the starting
+program's work but 2× its wall-clock time on the test problems. In a real solve `prepare`
+and `setup`/`init` run once per problem, so they are part of the cost (like the setup phase
+of AMG). Separately, `ours`-r3 and `score_only`-r3 lost their last 9 and 4 calls to
+"Connection error" (the Mac's network dropped), and each counted as one of the 20 calls.
+
+## What changed
+
+**`julia/idea2/harness.jl`**
+- `Candidate` has a new field `prep_time::IdDict` (seconds `prepare` took per problem);
+  `prepared(c, P)` records it when it first computes C.
+- New `matvec_seconds(P)` (used by `cost_per_iteration` too) and
+  `fixed_cost(c, θ, probs)`: prepare's median time over the problems (so the first call's
+  compilation does not count) plus one warm `setup`/`init` call, both divided by the time of
+  one `matvec!`.
+- `evaluate_iterations`: work per problem = prepare + setup + effective iterations ×
+  (1 + cost); `score` = mean log10 work. New fields `prepare_cost`, `setup_cost`.
+
+**`python/idea2/prompts.py`**: the goal defines work as fixed + iterations × (1 + cost),
+with fixed = prepare + setup/init; the rule now says prepare's time counts as work; the
+feedback line shows the work before the first iteration (prepare and setup/init).
+
+**`python/idea2/search.py`**: new `ask()`. An API error that means an outage (connection
+error, 502/503/504, rate limit, service unavailable) is waited out with growing pauses
+(30 s doubling to 5 min) for up to 30 min and does not use up a call; other errors and
+longer outages still count as a failed call, as before.
+
+**New `python/idea2/rescore.py`**: scores finished runs' best and starting programs again
+on their test instances with the current harness (no LLM calls) and writes
+`<run>/test_rescored.json` next to the original `test.json`. Lets runs made under older
+scores be compared on the current one; the search itself still used the score of its time.
+
+**`julia/idea2/check_harness.jl`**: prints prepare and setup cost.
+
+**Julia 1.12 world-age warnings silenced**: `load_candidate` reads the program's constants and
+functions with `Base.invokelatest(getfield, mod, …)` / `Base.invokelatest(isdefined, mod, …)`,
+as the warning suggests, so the logs no longer repeat six warnings per candidate.
+
+**Cost measurement made steadier** (`cost_per_iteration`): the check run showed the same
+block-Jacobi program at 1.8 matvecs at the cost check and 2.9 a minute later, which moved
+its score by 0.14 with identical iterations (the round-2 seed also varied 3.8–4.3). The
+matvec and the program's call are now timed alternately, 5 times each for at least 20 ms,
+and the minimum of each is used, so both timings see the same machine conditions.
+
+## How to check
+
+```
+julia --project=julia julia/idea2/check_harness.jl channels 64
+```
+Expected: same iteration numbers as before; prepare cost about 0 for the two seeds (no
+prepare) and larger for the `prepare` tests; the dense test still rejected.
+
+**New `python/idea2/summarize.py`** (step 6; reads run folders only): per (family, N, frame)
+group, the test results of each run's best program with means, ranks and exact permutation
+tests between modes; best validation score after each call; failures by stage; whether the
+next program acts on the gradient report (`ours` against `score_only`, which computes the
+same report without seeing it); cost; and two plots. `--rescored` reads `test_rescored.json`.

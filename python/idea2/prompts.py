@@ -44,7 +44,7 @@ SYSTEM = """You design iterative methods for linear systems from diffusion probl
 
 The problem: -div(k grad u) = f on the unit square with u = 0 on the boundary, discretised with cell-centred finite volumes on an N x N grid (N = {N}). This gives A x = b with A sparse, symmetric positive definite and 5-point. The coefficient k is {family_description}. Standard methods (for example Jacobi- or incomplete-factorisation-preconditioned conjugate gradients) need many more iterations as the contrast grows.
 
-The goal: a method that reaches |r|/|b| <= 1e-8 in as few iterations as possible, and whose iteration count stays low as the contrast grows, on instances it has not seen.
+The goal: a method that reaches |r|/|b| <= 1e-8 with as little work as possible, and whose work stays low as the contrast grows, on instances it has not seen. Work is counted in matrix-vector products with A, per problem: fixed + iterations x (1 + cost), where cost is the time of one call of your {fn} and fixed the time of prepare and {first} together (they run once per problem), each divided by the time of one matvec! (one matrix-vector product with A, about 5n operations). Fewer iterations only help if each iteration, and the work done before the first one, stays cheap.
 
 {interface}
 
@@ -68,7 +68,7 @@ Rules:
 - Plain Julia with only Base and LinearAlgebra: no other packages (so no SparseArrays: store small sparse operators as dense matrices or index/value vectors), no sparse factorisations (lu, cholesky, ldlt of sparse matrices), no try/catch, no global mutable state, no printing or files.
 - Automatic differentiation goes through everything except prepare, and it cannot go through computing matrix factorisations, inverses or decompositions (lu, cholesky, qr, eigen, svd, inv, \\). Compute all of these in prepare(P), which runs once per problem without differentiation and must not use θ. The other functions can use the results freely: apply a Cholesky factor F from prepare with ldiv!(y, F, x), or an inverse with mul!. An exact coarse solve this way (a coarse matrix built from P, factorised in prepare) is usually much stronger than a few iterations of a simple method. Never factorise or invert a matrix that depends on θ.
 - The code must be differentiable with respect to θ by automatic differentiation (Enzyme): do not branch on values computed from θ, convert θ to integers, or sort by values that depend on θ.
-- The cost of one iteration should grow roughly linearly with n: no dense n x n matrices. Small dense matrices (a coarse space of up to a few hundred unknowns) are fine, and prepare may precompute anything from P.
+- Programs whose {fn} costs more than {max_cost} matrix-vector products are rejected. Keep the cost of {fn} roughly linear in n: no dense matrices with n rows or columns (such as a dense n x n_c prolongation); store prolongations and restrictions as index or index/weight vectors and apply them with loops. Small dense matrices (a coarse space of up to a few hundred unknowns) are fine. prepare may precompute anything from P; its time counts as work, and it must finish within about a minute for all problems together.
 - Methods are scored on several instances at each of these contrast levels: {levels}.
 
 Reply with a short explanation of your idea (a few sentences), then the complete program in exactly one ```julia code block. Do not write drafts, alternatives or partial code blocks: only a complete program is used, and very long replies are cut off before they finish."""
@@ -82,22 +82,34 @@ TUNING_NOTES = {
 }
 
 
+MAX_COST = 50  # must match MAX_COST in julia/idea2/harness.jl
+APPLIED = {"precond": "precond!", "solver": "step!"}
+FIRST = {"precond": "setup", "solver": "init"}
+
+
 def system_prompt(mode, frame, family, N, levels):
     return SYSTEM.format(N=N, family_description=FAMILIES[family], interface=INTERFACES[frame],
-                         tuning_note=TUNING_NOTES[mode], levels=", ".join(f"{lv:g}" for lv in levels))
+                         tuning_note=TUNING_NOTES[mode], levels=", ".join(f"{lv:g}" for lv in levels),
+                         fn=APPLIED[frame], first=FIRST[frame], max_cost=MAX_COST)
 
 
 def _scores_table(val, levels):
-    rows = ["contrast level | median iterations to 1e-8 | converged | median |r|/|b| after the cap"]
+    rows = [f"Cost of one iteration: {1 + val['cost_per_iteration']:.1f} matrix-vector products "
+            f"(1 for the fixed part + {val['cost_per_iteration']:.1f} for your code). Work before the first "
+            f"iteration, once per problem: {val['prepare_cost'] + val['setup_cost']:.0f} matrix-vector products "
+            f"(prepare {val['prepare_cost']:.0f}, setup or init {val['setup_cost']:.0f}).",
+            "contrast level | median work (matrix-vector products) | median iterations to 1e-8 | converged "
+            "| median |r|/|b| after the cap"]
     for lv in levels:
         k = f"{lv:g}"
         its = val["median_iterations_by_contrast"].get(k)
+        work = val["median_work_by_contrast"].get(k)
         conv = val["converged_by_contrast"].get(k, 0)
         tot = val["problems_per_contrast"].get(k, 0)
         res = val["median_final_residual_by_contrast"].get(k)
         mark = "" if conv == tot else " (estimated: not all converged)"
-        rows.append(f"{k} | {its:.0f}{mark} | {conv} of {tot} | {res:.1e}" if res is not None
-                    else f"{k} | {its:.0f}{mark} | {conv} of {tot} | broke down")
+        rows.append(f"{k} | {work:.0f} | {its:.0f}{mark} | {conv} of {tot} | {res:.1e}" if res is not None
+                    else f"{k} | {work:.0f} | {its:.0f}{mark} | {conv} of {tot} | broke down")
     return "\n".join(rows)
 
 
@@ -138,7 +150,8 @@ def _gradient_report(ev):
 def user_prompt(mode, parent, levels, last_failure=None, history=None):
     """parent: the best program so far (code plus its evaluation)."""
     ev = parent["eval"]
-    parts = [f"Current best program (score {ev['val']['score']:.3f} = mean log10 iterations; lower is better):",
+    parts = [f"Current best program (score {ev['val']['score']:.3f} = mean log10 work in matrix-vector products; "
+             "lower is better):",
              f"```julia\n{parent['code'].strip()}\n```",
              "Validation results (instances not used for tuning):",
              _scores_table(ev["val"], levels)]

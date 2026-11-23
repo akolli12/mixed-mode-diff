@@ -98,16 +98,16 @@ Julia process), CPU permitting.
 | 2 | Pilot, `precond` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 2.714 → 2.031, no Enzyme failures; pilot2 (old harness) 1.743 |
 | 3 | Pilot, `solver` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 3.452 → 2.562, no Enzyme failures (pilot2: 4/5 failed) |
 | 4 | Full baseline sweep (small code change, then run) | C | – | Artemis | – | 0 | ~1–2 h | free | pilot done (N = 128, 1 instance) |
-| 5 | Phase 1a: `channels`, `precond`, 3 modes × 3 repeats (Kimi) | R | 2 | Alaina | 9 | 180 | ~3–5 h | ~$4 | to do |
-| 6 | Summary script `python/idea2/summarize.py` | C | write while 5 runs | Alaina | – | 0 | – | free | to do |
-| 7 | Phase 1b: `channels`, `solver`, 3 modes × 3 repeats (Kimi) | R | 3 | Alaina | 9 | 180 | ~3–5 h | ~$4 | to do |
+| 5 | Phase 1a: `channels`, `precond`, 3 modes × 3 repeats (Kimi) | R | 2 | Alaina | 9 | 180 | ≤ 11 h overnight (3 terminals in parallel) | $4.21 per round | round 3 (full score, 5 repeats) to run |
+| 6 | Summary script `python/idea2/summarize.py` | C | write while 5 runs | Alaina | – | 0 | – | free | done (2026-11-22) |
+| 7 | Phase 1b: `channels`, `solver`, 3 modes × 3 repeats (Kimi) | R | 3 | Alaina | 9 | 180 | one night (3 terminals) | $10.65 | done (full work score) |
 | 8 | Checkpoint: do the modes differ on `channels`? | both | 5, 6, 7 | both | – | 0 | 1 h | free | to do |
 | 9 | Phase 1c: the other 4 families × 2 frames × 3 modes × 3 repeats (Kimi) | R | 8 (only if the modes differ) | Alaina | 72 | 1,440 | ~1–2 days | ~$29 | to do |
 | 10 | Ablation of the report's parts (Kimi) | R + C | 5 | Alaina | 9–12 | 180–240 | ~4–6 h | ~$5 | to do |
 | 11 | Prime Intellect engine in `python/idea1/llm.py` | C | – | Artemis | – | 0 | 1–2 h | free | to do |
 | 12 | Astra pilot: cost and time per call | R | 11 | Alaina | 2 | 10 | ~1 h | ~$5 | to do |
 | 13 | Phase 1a with Astra (low reasoning) | R | 8, 12 | Alaina | 9 | 180 | ~5–10 h | ~$55 | to do |
-| 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | to do |
+| 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines to do |
 | 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | to do |
 | 16 | Phase 2 runs with Astra (medium reasoning) | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | to do |
 | 17 | Generalization: best programs at N = 128 (small script) | C + R | 16 | Artemis | – | 0 | ~1 h | free | to do |
@@ -203,6 +203,16 @@ this for symmetric Gauss–Seidel and AMG).
 
 ### Steps 5, 7, 9. Phase 1 runs (Kimi)
 
+Step 5 has been run three times as the score changed: round 1 (2026-11-17, iterations
+only) is in `results/idea2/iteration-score/`, round 2 (2026-11-19, work without `prepare`)
+in `results/idea2/work-score-no-prepare/`; both were rescored on the full score
+(`test_rescored.json`). **Round 3** uses the full score (prepare + setup + iterations ×
+(1 + cost)) and **5 repeats per mode** (decided at the step 8 checkpoint, 2026-11-22: with 3
+repeats the spread within a mode was larger than the gaps between modes). Run it in three
+terminals, one per mode, each looping over r = 1…5 (about 12–15 h and $8–12 in total), or in
+six (each mode split into r = 1…3 and r = 4…5) to finish in about half the time. Running
+one terminal per mode keeps the modes balanced if the runs are interrupted.
+
 Step 5 (9 runs, one after another):
 
 ```
@@ -269,9 +279,10 @@ whether the gradient report helps more with a stronger model.
 
 ### Steps 14–16. Phase 2
 
-- **14, work counting:** add the total work of setup and solve, in matrix–vector-product
-  equivalents (and wall time), to `evaluate_iterations` in `julia/idea2/harness.jl` and to the
-  baselines, so a program cannot win by doing more work per iteration.
+- **14, work counting:** done in the harness after step 5 showed the iteration score being
+  gamed (see `docs/idea2_changes.md`): score = mean log10 of iterations × (1 + cost of one
+  `precond!`/`step!` in matvecs), and programs above 50 matvecs are rejected. Still to do:
+  the same units for the Python baselines.
 - **15, strong seeds:** a symmetric Gauss–Seidel and a two-level smoothed-aggregation AMG preconditioner in
   `julia/idea2/seeds/`, written within the rules (θ = smooth knobs such as smoothing
   weights; discrete choices fixed in `setup`). Check that their iteration counts match the
@@ -350,6 +361,34 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 |---|---|---|---|---|---|---|---|---|---|
 | pilot4-channels64-precond-ours | 2 | Alaina | 5 | 2 (timeout > 900 s; Cholesky of a non-SPD coarse matrix) | 2.559 → 1.829 | 2.714 → 2.031 | 13.0k / 36.3k | ~$0.16 | all programs: Cholesky coarse solve in `prepare` |
 | pilot4-channels64-solver-ours | 3 | Alaina | 5 | 2 (mutating a NamedTuple; Cholesky of a non-SPD coarse matrix) | 3.397 → 2.470 | 3.452 → 2.562 | 14.0k / 94.9k | ~$0.39 | two replies hit the 32k output cap |
+| pilot5-channels64-precond-ours | 5 (work score check) | Alaina | 5 | 2 (a bug caught at the cost check; one timeout > 900 s) | 3.143 → 2.710 | 3.296 → 2.783 (iterations only 2.714 → 1.518) | 18.8k / 65.6k | ~$0.28 | first run with the work score; best costs 18.4 matvecs per iteration |
+| channels64-solver-llm_only-r1 | 7 | Alaina | 20 | 10 (4 prepare, 6 cost check) | 3.526 → 3.504 | 3.559 → 3.630 | 40.2k / 294.8k | $1.22 | best from iteration 14; prepare 1026 + 4.4 per iteration; 79 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
+| channels64-solver-llm_only-r2 | 7 | Alaina | 20 | 3 (3 cost check) | 3.519 → 3.247 | 3.556 → 3.216 | 63.9k / 131.6k | $0.59 | best from iteration 6; prepare 968 + 9.4 per iteration; 13 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
+| channels64-solver-llm_only-r3 | 7 | Alaina | 20 | 12 (5 prepare, 6 cost check, 1 reading the reply) | 3.516 → 3.508 | 3.555 → 3.567 | 59.6k / 315.8k | $1.32 | best from iteration 6; prepare 2 + 1.4 per iteration; 144 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
+| channels64-solver-ours-r1 | 7 | Alaina | 20 | 6 (5 cost check, 1 prepare) | 3.469 → 3.048 | 3.529 → 3.444 | 56.4k / 322.5k | $1.34 | best from iteration 11; prepare 32 + 20.2 per iteration; 42 of 144 test problems not converged |
+| channels64-solver-ours-r2 | 7 | Alaina | 20 | 5 (3 cost check, 2 prepare) | 3.476 → 3.425 | 3.528 → 3.651 | 43.8k / 346.5k | $1.43 | best from iteration 15; prepare 178 + 5.0 per iteration; 95 of 144 test problems not converged |
+| channels64-solver-ours-r3 | 7 | Alaina | 20 | 4 (2 prepare, 1 cost check, 1 tuning) | 3.469 → 2.895 | 3.523 → 3.114 | 49.2k / 282.9k | $1.18 | best from iteration 17; prepare 30 + 6.5 per iteration; 39 of 144 test problems not converged |
+| channels64-solver-score_only-r1 | 7 | Alaina | 20 | 7 (5 cost check, 1 reading the reply, 1 prepare) | 3.469 → 3.111 | 3.525 → 3.296 | 45.4k / 355.8k | $1.47 | best from iteration 7; prepare 331 + 3.8 per iteration; 58 of 144 test problems not converged |
+| channels64-solver-score_only-r2 | 7 | Alaina | 20 | 10 (6 cost check, 4 prepare) | 3.466 → 3.314 | 3.528 → 3.544 | 65.1k / 295.0k | $1.24 | best from iteration 7; prepare 327 + 16.1 per iteration; 39 of 144 test problems not converged |
+| channels64-solver-score_only-r3 | 7 | Alaina | 20 | 7 (5 cost check, 2 prepare) | 3.471 → 3.015 | 3.526 → 3.221 | 56.1k / 201.0k | $0.86 | best from iteration 18; prepare 107 + 6.1 per iteration; 40 of 144 test problems not converged |
+| work-score-no-prepare/channels64-precond-llm_only-r1 | 5 (round 2, work score) | Alaina | 20 | 8 (6 cost check, 2 prepare) | 3.479 → 2.636 | 3.541 → 2.663 | 61.9k / 146.1k | $0.64 | best from iteration 9, 5.2 matvecs per iteration; wall-clock 0.16× the seed's |
+| work-score-no-prepare/channels64-precond-llm_only-r2 | 5 (round 2, work score) | Alaina | 20 | 11 (8 prepare, 3 cost check) | 3.452 → 2.431 | 3.608 → 2.461 | 55.1k / 117.0k | $0.52 | best from iteration 19, 10.0 matvecs per iteration; wall-clock 0.19× the seed's |
+| work-score-no-prepare/channels64-precond-llm_only-r3 | 5 (round 2, work score) | Alaina | 20 | 5 (3 cost check, 1 prepare, 1 loading the code) | 3.454 → 2.518 | 3.540 → 2.549 | 85.3k / 118.5k | $0.55 | best from iteration 14, 4.9 matvecs per iteration; wall-clock 0.11× the seed's |
+| work-score-no-prepare/channels64-precond-ours-r1 | 5 (round 2, work score) | Alaina | 20 | 3 (3 cost check) | 3.124 → 2.311 | 3.307 → 2.347 | 79.8k / 161.9k | $0.72 | best from iteration 3, 8.0 matvecs per iteration; wall-clock 0.86× the seed's |
+| work-score-no-prepare/channels64-precond-ours-r2 | 5 (round 2, work score) | Alaina | 20 | 6 (3 prepare, 2 cost check, 1 tuning) | 3.134 → 2.375 | 3.296 → 2.472 | 52.0k / 178.6k | $0.76 | best from iteration 12, 6.0 matvecs per iteration; wall-clock 0.20× the seed's |
+| work-score-no-prepare/channels64-precond-ours-r3 | 5 (round 2, work score) | Alaina | 11 | 15 (3 prepare, 3 cost check, 9 asking the model) | 3.130 → 2.352 | 3.301 → 2.398 | 31.9k / 96.4k | $0.42 | best from iteration 4, 8.6 matvecs per iteration; wall-clock 0.33× the seed's |
+| work-score-no-prepare/channels64-precond-score_only-r1 | 5 (round 2, work score) | Alaina | 20 | 6 (1 running, 3 cost check, 1 loading the code, 1 tuning) | 3.150 → 2.425 | 3.296 → 2.408 | 75.3k / 147.7k | $0.66 | best from iteration 17, 33.6 matvecs per iteration; wall-clock 2.04× the seed's |
+| work-score-no-prepare/channels64-precond-score_only-r2 | 5 (round 2, work score) | Alaina | 20 | 6 (4 cost check, 1 loading the code, 1 running) | 3.113 → 2.527 | 3.291 → 2.594 | 54.1k / 149.4k | $0.65 | best from iteration 8, 9.4 matvecs per iteration; wall-clock 0.26× the seed's |
+| work-score-no-prepare/channels64-precond-score_only-r3 | 5 (round 2, work score) | Alaina | 16 | 9 (2 cost check, 1 prepare, 2 tuning, 4 asking the model) | 3.127 → 2.524 | 3.344 → 2.575 | 52.3k / 80.9k | $0.37 | best from iteration 13, 14.7 matvecs per iteration; wall-clock 0.39× the seed's |
+| iteration-score/channels64-precond-llm_only-r1 | 5 (round 1) | Alaina | 20 | 3 (0 timeouts > 900 s) | 2.883 → 1.385 | 2.962 → 1.467 | 67.6k / 111.3k | $0.51 | best from iteration 5; one iteration costs 54× the seed's |
+| iteration-score/channels64-precond-llm_only-r2 | 5 (round 1) | Alaina | 20 | 4 (3 timeouts > 900 s) | 2.883 → 0.857 | 2.962 → 0.868 | 98.0k / 118.9k | $0.57 | best from iteration 18; one iteration costs 23806× the seed's |
+| iteration-score/channels64-precond-llm_only-r3 | 5 (round 1) | Alaina | 20 | 2 (0 timeouts > 900 s) | 2.883 → 0.974 | 2.962 → 0.990 | 99.4k / 135.8k | $0.64 | best from iteration 15; one iteration costs 796× the seed's |
+| iteration-score/channels64-precond-ours-r1 | 5 (round 1) | Alaina | 20 | 9 (7 timeouts > 900 s) | 2.559 → 0.854 | 2.714 → 0.871 | 68.6k / 43.3k | $0.24 | best from iteration 11; one iteration costs 772× the seed's |
+| iteration-score/channels64-precond-ours-r2 | 5 (round 1) | Alaina | 20 | 5 (5 timeouts > 900 s) | 2.559 → 1.448 | 2.714 → 1.554 | 107.3k / 59.3k | $0.34 | best from iteration 15; one iteration costs 28× the seed's |
+| iteration-score/channels64-precond-ours-r3 | 5 (round 1) | Alaina | 20 | 15 (12 timeouts > 900 s) | 2.559 → 1.906 | 2.714 → 1.958 | 57.5k / 73.5k | $0.35 | best from iteration 3; one iteration costs 14× the seed's |
+| iteration-score/channels64-precond-score_only-r1 | 5 (round 1) | Alaina | 20 | 6 (4 timeouts > 900 s) | 2.559 → 1.601 | 2.714 → 1.605 | 103.1k / 101.3k | $0.50 | best from iteration 17; one iteration costs 26× the seed's |
+| iteration-score/channels64-precond-score_only-r2 | 5 (round 1) | Alaina | 20 | 7 (2 timeouts > 900 s) | 2.559 → 0.790 | 2.714 → 0.794 | 103.9k / 82.0k | $0.43 | best from iteration 14; one iteration costs 3045× the seed's |
+| iteration-score/channels64-precond-score_only-r3 | 5 (round 1) | Alaina | 20 | 6 (4 timeouts > 900 s) | 2.559 → 0.726 | 2.714 → 0.731 | 81.5k / 138.3k | $0.63 | best from iteration 20; one iteration costs 228× the seed's |
 
 ## Results log
 
@@ -360,6 +399,11 @@ the folder it came from.
 |---|---|---|---|---|
 | 0 | | Artemis | Enzyme's gradients through all solver iterations match finite differences | `julia/idea2/check_harness.jl` |
 | 0 | | Artemis | Tuning the Jacobi-polynomial seed alone lowers its median iterations at contrast 10⁴ from 480 to 371 | |
+| 6 | 2026-11-22 | Alaina | Use of the gradient report, pooled over all 27 `channels` runs of Phase 1a–b (`summarize.py`): a parameter the report flags as having no effect is gone from the next program 78% of the time in `ours` (78/100) vs 40% in `score_only` (68/172), which computes the same report but does not show it; unflagged parameters disappear 33% / 38% of the time. A parameter flagged as stuck at a bound gets that bound widened 18% (6/34) vs 13% (7/52), the same as the control rate for unflagged parameters (13% / 12%). 22% of `ours` replies cite the report's terms (37/171) vs 1% (2/176). So Kimi reads the report and prunes parameters it calls useless, but does not widen stuck bounds, and the pruning has not shown up as better programs. Most no-effect cases come from round 1 (70 of 100). | `results/idea2/summary-*/summary.md` |
+| 7 | 2026-11-22 | Alaina | Solver frame, full work score (seed ≈ 3.53 on test). Best test scores: `score_only` 3.30 / 3.54 / 3.22 (mean 3.35), `ours` 3.44 / 3.65 / 3.11 (3.40), `llm_only` 3.63 / 3.22 / 3.57 (3.47). Gains are small (best run `ours`-r3, 2.6× less work than the seed), 4 of 9 best programs do worse than the seed on test despite better validation scores, and every best program stalls at the highest contrast (median ≈ 540 iterations, extrapolated past the 500 cap). No mode difference: ranks `ours` 1, 5, 9; `score_only` 3, 4, 6; `llm_only` 2, 7, 8. Output tokens were high (200–316k per run). | `results/idea2/channels64-solver-*` |
+| 5 (rescored) | 2026-11-21 | Alaina | All 18 Phase 1a runs rescored on the test split with prepare + setup counted as work (`rescore.py`, `test_rescored.json`; seed ≈ 3.28, untuned 3.53). Round 1 (iteration score): every best program is now worse than the seed (3.58–5.98; prepare up to 944,000 matvecs). Round 2 (work score without prepare): `llm_only` 2.70 / 2.84 / 2.56 (mean 2.70), `ours` 3.30 / 2.54 / 2.90 (2.91), `score_only` 3.61 / 2.68 / 2.92 (3.07); `ours`-r1 and `score_only`-r1 are worse than the seed because their gains came from heavy prepare. The round-2 lead of `ours` does not survive full cost accounting, and no mode difference is clear; Phase 1a has no clean comparison until it runs under the full score. | `test_rescored.json` in `results/idea2/work-score-no-prepare/` and `iteration-score/` |
+| 5 (round 2) | 2026-11-19 | Alaina | Work score (mean log10 matvecs, test): `ours` 2.35 / 2.47 / 2.40 (mean 2.41), `score_only` 2.41 / 2.59 / 2.58 (2.53), `llm_only` 2.66 / 2.46 / 2.55 (2.56); tuned seed 3.30. Every run cuts work 5–15×; `ours` takes ranks 1, 2 and 5 of 9. Only 2 timeouts (36 in round 1). Caveats: n = 3; `ours`-r3 and `score_only`-r3 lost 9 and 4 calls to connection errors; work excludes `prepare` (and `setup`), and in wall-clock time on the test problems (which includes `prepare`, since it runs inside the timed loop for new problems) the ranking differs (`llm_only` 0.11–0.19× the seed's time, `ours` 0.20–0.86×, `score_only` 0.26–2.04×). | `results/idea2/work-score-no-prepare/` |
+| 5 | 2026-11-18 | Alaina | All 9 runs cut mean log10 test iterations from 2.71 (2.96 untuned for `llm_only`) to 0.73–1.96; mode means: `score_only` 1.04, `llm_only` 1.11, `ours` 1.46, with a spread within each mode larger than the gaps between modes. But the best programs use dense n × n_c coarse operators, so one iteration costs 15–24,000× the seed's, and every best program is slower than the tuned seed in wall-clock time (1.7–190×). Iteration count alone rewards this; cost has to enter the score before steps 7 and 9. | `results/idea2/iteration-score/` |
 | 2–3 | 2026-11-17 | Alaina | With `prepare(P)` both frames work without Enzyme failures. precond: test 2.714 → 2.031, median iterations at contrast 10⁸ 9623 → 100 (pilot2 on the old harness reached 1.743); solver: test 3.452 → 2.562, contrast 10⁸ 3260 → 617 | `results/idea2/pilot4-channels64-*-ours` |
 | 4 (pilot) | 2026-10-17 | Alaina | Inclusions, N = 128: AMG-PCG 8 → 251 iterations from contrast 10⁰ to 10⁸; Helmholtz inclusions with exact shifted Laplacian 15 → 260 (2 → 32 wavelengths) | `results/baselines_*.csv` |
 
