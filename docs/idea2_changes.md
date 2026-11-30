@@ -302,3 +302,26 @@ group, the test results of each run's best program with means, ranks and exact p
 tests between modes; best validation score after each call; failures by stage; whether the
 next program acts on the gradient report (`ours` against `score_only`, which computes the
 same report without seeing it); cost; and two plots. `--rescored` reads `test_rescored.json`.
+
+---
+
+# Round 4 (2026-11-30): other models through Prime Intellect
+
+**`python/idea1/llm.py`** (shared with Part A; Kimi behaves exactly as before). Artemis and
+Alaina each wrote a Prime Intellect engine the same day; they are merged, with Artemis's
+version (commit 392cde3) as the base:
+- `PrimeEngine` (Artemis): any model from `prime inference models` through Prime Intellect's
+  OpenAI-compatible API (key `PRIME_API_KEY`, optional `PRIME_TEAM_ID` for team billing),
+  spec `prime:<model id>@<effort>`, 64k-token output budget, same streaming and retries.
+- Added from Alaina's version: the spec `prime:<model id>:<effort>` also works
+  (`split_prime_spec`; the Sonnet runs use it); Prime models wait up to 900 s for the next
+  chunk (`PRIME_IDLE_TIMEOUT`; `KimiEngine` now keeps its wait as `self.idle_timeout`),
+  since gateway models may send nothing while they reason; `PRICES`, `model_id(spec)` and
+  `cost_of(spec, tokens_in, tokens_out)` give list prices per model for cost reports.
+
+**New `python/idea2/test_model.py`**: tries one or more models on the pipeline before a run:
+a tiny call, then one real `ours` search step (parent = the tuned starting program of an
+existing run, with its gradient report), then that program evaluated in Julia. Prints time,
+tokens and cost, and saves each reply in `results/idea2/model-tests/`.
+
+**`python/idea2/summarize.py`**: costs use each run's own model price (`cost_of`).

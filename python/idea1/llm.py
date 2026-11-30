@@ -11,8 +11,9 @@
 
 A model is named by its Kimi model id, optionally with ":think" or ":nothink" to switch
 thinking on or off explicitly (e.g. "kimi-k3", "kimi-k2.6:think", "kimi-k2.6:nothink");
-without either, the API's default applies. "prime:<model id>@<effort>" is a model from
-Prime Intellect's inference API (PRIME_API_KEY in `.env`; see PrimeEngine). "mock" is a fake model that makes small random
+without either, the API's default applies. "prime:<model id>@<effort>" (or
+"prime:<model id>:<effort>") is a model from Prime Intellect's inference API (PRIME_API_KEY
+in `.env`; see PrimeEngine). "mock" is a fake model that makes small random
 updates without calling any API, for testing the pipeline ("mock:wild" proposes values
 so large that the program diverges, for testing that case).
 """
@@ -81,6 +82,7 @@ class KimiEngine(LiteLLMEngine):
         self.option = option
         self.api_key = kimi_api_key()
         self.api_base = KIMI_BASE_URL
+        self.idle_timeout = STREAM_IDLE_TIMEOUT
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -130,7 +132,7 @@ class KimiEngine(LiteLLMEngine):
             api_key=self.api_key,
             stream=True,
             stream_options={"include_usage": True},  # token counts arrive in the last chunk
-            timeout=STREAM_IDLE_TIMEOUT,             # with streaming: max wait for the next data
+            timeout=self.idle_timeout,               # with streaming: max wait for the next data
             max_retries=0,  # no silent retries inside the OpenAI client; only the loop above retries
             **extra,
         )
@@ -152,12 +154,14 @@ class KimiEngine(LiteLLMEngine):
 class PrimeEngine(KimiEngine):
     """A model from Prime Intellect's OpenAI-compatible inference API, named
     "prime:<model id>" or "prime:<model id>@<reasoning effort>", e.g.
-    "prime:anthropic/claude-sonnet-5.5@medium" (model ids as listed by GET /models).
+    "prime:anthropic/claude-sonnet-5.5@medium" (model ids as listed by GET /models);
+    "prime:<model id>:<effort>" also works, for runs started with that form.
     Key: PRIME_API_KEY in `.env`; PRIME_TEAM_ID, if set, bills a team account.
-    Same streaming, retries and token counting as KimiEngine."""
+    Same streaming, retries and token counting as KimiEngine, but it waits longer for the
+    next chunk (PRIME_IDLE_TIMEOUT), since gateway models may send nothing while they reason."""
 
     def __init__(self, spec: str):
-        name, _, effort = spec.removeprefix("prime:").partition("@")
+        name, effort = split_prime_spec(spec)
         LiteLLMEngine.__init__(self, model_string="openai/" + name, cache=False)
         self.spec = spec
         self.option = ""
@@ -165,6 +169,7 @@ class PrimeEngine(KimiEngine):
         self.api_key = env_value("PRIME_API_KEY")
         self.api_base = PRIME_BASE_URL
         self.team = env_value("PRIME_TEAM_ID", required=False)
+        self.idle_timeout = PRIME_IDLE_TIMEOUT
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -184,6 +189,42 @@ class PrimeEngine(KimiEngine):
 
 PRIME_BASE_URL = "https://api.pinference.ai/api/v1"
 PRIME_MAX_TOKENS = 64000   # output budget per call, reasoning included
+PRIME_IDLE_TIMEOUT = 900   # seconds to wait for the next chunk
+EFFORTS = ("minimal", "low", "medium", "high")
+
+# $ per million input / output tokens (Kimi's own API; Prime Intellect's list prices, 2026-11-30).
+PRICES = {
+    "kimi-k2.6": (0.95, 4.0),
+    "google/gemini-4-carbon": (2.0, 10.0),
+    "anthropic/claude-sonnet-5.5": (2.0, 10.0),
+    "moonshotai/kimi-k3.1-pro": (2.0, 10.0),
+    "openai/gpt-6.2-sol": (2.0, 10.0),
+    "anthropic/claude-opus-5.5": (4.0, 20.0),
+    "openai/gpt-6.2-astra": (8.0, 40.0),
+    "anthropic/claude-fable-5.2": (8.0, 40.0),
+    "openai/gpt-6-astra": (10.0, 50.0),
+}
+
+
+def split_prime_spec(spec: str):
+    """"prime:x/y@low" or "prime:x/y:low" -> ("x/y", "low"); "prime:x/y" -> ("x/y", "")."""
+    rest = spec.removeprefix("prime:")
+    if "@" in rest:
+        name, _, effort = rest.partition("@")
+        return name, effort
+    head, _, tail = rest.rpartition(":")
+    return (head, tail) if head and tail in EFFORTS else (rest, "")
+
+
+def model_id(spec: str) -> str:
+    """The provider's model id in a model spec ("prime:x/y@low" -> "x/y", "kimi-k2.6:nothink" -> "kimi-k2.6")."""
+    return split_prime_spec(spec)[0] if spec.startswith("prime:") else spec.partition(":")[0]
+
+
+def cost_of(spec: str, prompt_tokens: int, completion_tokens: int):
+    """Dollars for this many tokens, or None if the model's price is not in PRICES."""
+    price = PRICES.get(model_id(spec))
+    return None if price is None else (prompt_tokens * price[0] + completion_tokens * price[1]) / 1e6
 
 
 class MockEngine(LiteLLMEngine):

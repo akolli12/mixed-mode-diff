@@ -24,10 +24,24 @@ import json
 import math
 import re
 import statistics as st
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-PRICE_IN, PRICE_OUT = 0.95e-6, 4e-6        # Kimi, $ per token
+PRICE_IN, PRICE_OUT = 0.95e-6, 4e-6        # Kimi, $ per token (used if llm.py cannot be imported)
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "idea1"))
+    from llm import cost_of
+except Exception:  # noqa: BLE001 - e.g. litellm not installed: fall back to Kimi's prices
+    cost_of = None
+
+
+def run_cost(spec, tin, tout):
+    if cost_of is not None:
+        c = cost_of(spec, tin, tout)
+        if c is not None:
+            return c
+    return tin * PRICE_IN + tout * PRICE_OUT
 MODES = ("ours", "score_only", "llm_only")
 
 
@@ -254,12 +268,15 @@ def summarize_group(group, runs, out_dir, lines):
     lines.append("|---|---|---|---|---|")
     for m in modes:
         calls = tin = tout = 0
+        dollars = 0.0
         for r in by_mode[m]:
             last = r["rows"][-1]
+            ti, to = last.get("prompt_tokens") or 0, last.get("completion_tokens") or 0
             calls += last.get("calls") or 0
-            tin += last.get("prompt_tokens") or 0
-            tout += last.get("completion_tokens") or 0
-        lines.append(f"| {m} | {calls} | {tin / 1e3:.0f}k | {tout / 1e3:.0f}k | ${tin * PRICE_IN + tout * PRICE_OUT:.2f} |")
+            tin += ti
+            tout += to
+            dollars += run_cost(r["cfg"].get("model", "kimi-k2.6"), ti, to)
+        lines.append(f"| {m} | {calls} | {tin / 1e3:.0f}k | {tout / 1e3:.0f}k | ${dollars:.2f} |")
     lines.append("")
 
     plot_group(group, runs, scored, curves, modes, out_dir, lines)

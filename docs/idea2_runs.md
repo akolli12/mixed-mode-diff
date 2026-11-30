@@ -20,6 +20,16 @@ AlgebraicMultigrid.jl. Step 11 done: `--model prime:<model id>@<effort>` (Prime
 Intellect). A Kimi pilot from the AMG seed ran (no improvement in 5 calls). Next: a Claude
 Sonnet 5.5 pilot, then Phase 2 runs from the AMG seed at N = 128.
 
+## Update (2026-11-30, Alaina)
+
+Model for the stronger-model runs: **Claude Sonnet 5.5** (decision 4). Its 5-call pilot
+(step 12) reached test 2.383 (tuned seed 3.275), level with the best of Kimi's 15 round-3
+runs (2.389) after 20 calls, at ~$0.12 for 5 calls and ~45 s per iteration; no sign of
+gaming (wall-clock 0.14× the seed's, work 0.13×). Next: step 13, Sonnet in all 3 modes × 5
+repeats on `channels` + `precond`, the same setup as Kimi's round 3, to see whether a stronger
+model makes the gradient report pay off. The two Prime Intellect engines written on the same
+day are merged in `llm.py` (both `@effort` and `:effort` work).
+
 ## Where things stood (2026-11-29)
 
 **Done (Alaina):** pilots (steps 2–3), Phase 1a on `channels` + `precond` (step 5, three
@@ -86,6 +96,7 @@ contrast level. Name runs `<family><N>-<frame>-<mode>-r<repeat>`, e.g.
 | 1 | Model and thinking for Phase 1 | `kimi-k2.6:nothink` (~$0.02 per call, fast). Thinking on ran out of its 32k output tokens before writing any code in the first pilot; it would need a larger `max_tokens` in `python/idea1/llm.py`, and costs ~$0.13+ and ~6 min per call. GPT-6 Astra is too expensive for all of Phase 1 (below). | `kimi-k2.6:nothink` |
 | 2 | Who runs what | The steps form two tracks that can go in parallel: **runs** (pilots, Phase 1, summary script) and **code** (baselines, Prime Intellect engine, work counting, strong seeds). One track each is a natural split. | Alaina: Phase 1 and the Part A follow-up (pilots, Phase 1a–c, summary script, ablation, Astra pilot and Phase 1a with Astra, step-length correction). Artemis: the solver infrastructure and Phase 2 (baselines, Prime Intellect engine, work counting, strong seeds, Phase 2 runs, N = 128 test, Helmholtz, optional Part A runs). Together: the step 8 checkpoint and the final report. |
 | 3 | How to spend the Prime Intellect credits | see "Budget and credits" below | Proposed: Alaina's $200 for steps 12–13 (~$60, rest in reserve); Artemis's $200 for step 16 and optional A3 (~$155). |
+| 4 | Which stronger model (2026-11-30) | Shortlist from Prime Intellect's model list by evidence and price: Gemini 4 Carbon (3rd on Epoch's Capabilities Index, $2/$10) and Claude Sonnet 5.5 (top vendor-reported Terminal-Bench 4.0, $2/$10); the $8–10 / $40–50 models (Astra, Fable) would cost ~$15–25 per run. One real search step each (`test_model.py`): Gemini at medium effort reasoned for 19 min, used its whole 64k-token budget ($0.64) and was cut off mid-program; Sonnet at medium effort answered in 11 s ($0.02) with a complete program scoring 2.453 on validation (parent 3.140; Kimi's round-3 `ours` runs averaged 2.56 after 20 calls). Gemini was not retried at low effort. | Claude Sonnet 5.5 (`prime:anthropic/claude-sonnet-5.5:medium`) |
 
 ## Budget and credits
 
@@ -155,12 +166,12 @@ Julia process), CPU permitting.
 | 8 | Checkpoint: do the modes differ on `channels`? | both | 5, 6, 7 | both | – | 0 | 1 h | free | done (2026-11-27): no significant difference; step 9 skipped |
 | 9 | Phase 1c: the other 4 families × 2 frames × 3 modes × 3 repeats (Kimi) | R | 8 (only if the modes differ) | Alaina | 72 | 1,440 | ~1–2 days | ~$65 (measured: ~$0.60 per precond run, ~$1.20 per solver run); precond only ~$22 | skipped (2026-11-27) |
 | 10 | Ablation of the report's parts (Kimi) | R + C | 5 | Alaina | 9–12 | 180–240 | ~4–6 h | ~$5 | to do |
-| 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Artemis (with Claude) | – | 0 | 1–2 h | free | done (2026-11-30): `--model prime:<model id>@<effort>`, see `idea2_phase2.md` |
-| 12 | Astra pilot: cost and time per call | R | 11 | Alaina | 2 | 10 | ~1 h | ~$5 | to do |
-| 13 | Phase 1a with Astra (low reasoning) | R | 8, 12 | Alaina | 9 | 180 | ~5–10 h | ~$55 | to do |
+| 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Artemis and Alaina (both with Claude) | – | 0 | 1–2 h | free | done (2026-11-30): `--model prime:<model id>@<effort>` (Artemis, see `idea2_phase2.md`); merged with Alaina's version, so `prime:<model id>:<effort>` also works, Prime models wait up to 900 s for the next chunk, and `PRICES`/`cost_of` give costs per model; `python/idea2/test_model.py` tries a model on one search step |
+| 12 | Stronger-model pilot (Claude Sonnet 5.5, chosen 2026-11-30; see decision 4) | R | 11 | Alaina | 1 | 5 | ~15–30 min | ~$0.20 | done (2026-11-30): see the run log |
+| 13 | Phase 1a with Sonnet 5.5: `channels`, `precond`, 3 modes × 5 repeats | R | 8, 12 | Alaina | 15 | 300 | a few hours | ~$8–15 | to do |
 | 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines done for `channels` N = 64 (2026-11-30) |
 | 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | AMG done (`seeds/precond_sa_amg.jl`, multilevel, `search.py --seed`; use `--m 10`); SGS skipped (AMG is the target) |
-| 16 | Phase 2 runs with Astra (medium reasoning) | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | to do |
+| 16 | Phase 2 runs with the stronger model | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | to do |
 | 17 | Generalization: best programs at N = 128 (small script) | C + R | 16 | Artemis | – | 0 | ~1 h | free | to do |
 | 18 | Helmholtz (stretch): GMRES harness, complex arithmetic, training loss | C | 16 | Artemis | TBD | TBD | TBD | TBD | only if time |
 | A1 | Part A: correcting the LLM's step length (Section 7.2 of the midterm) | C + R | – | Alaina | 20 problems | 0–600 | ~2 h | free–$10 | to do |
@@ -494,6 +505,7 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 | pilot4-channels64-precond-ours | 2 | Alaina | 5 | 2 (timeout > 900 s; Cholesky of a non-SPD coarse matrix) | 2.559 → 1.829 | 2.714 → 2.031 | 13.0k / 36.3k | ~$0.16 | all programs: Cholesky coarse solve in `prepare` |
 | pilot4-channels64-solver-ours | 3 | Alaina | 5 | 2 (mutating a NamedTuple; Cholesky of a non-SPD coarse matrix) | 3.397 → 2.470 | 3.452 → 2.562 | 14.0k / 94.9k | ~$0.39 | two replies hit the 32k output cap |
 | pilot5-channels64-precond-ours | 5 (work score check) | Alaina | 5 | 2 (a bug caught at the cost check; one timeout > 900 s) | 3.143 → 2.710 | 3.296 → 2.783 (iterations only 2.714 → 1.518) | 18.8k / 65.6k | ~$0.28 | first run with the work score; best costs 18.4 matvecs per iteration |
+| pilot-sonnet-channels64-precond-ours | 12 | Alaina | 5 | 1 (used SparseArrays' `rowvals`) | 3.135 → 2.330 | 3.275 → 2.383 (iterations only 2.714 → 1.544) | 15.5k / 8.9k | ~$0.12 | Claude Sonnet 5.5 (medium); ~45 s per iteration; all programs are two-level aggregation with an exact coarse solve, 4.8–6.0 matvecs per iteration, prepare 23–88; wall-clock 0.14× the seed's, matching its work (0.13×); no parameter was flagged by the report, so its use could not be tested |
 | channels64-precond-llm_only-r1 | 5 (round 3, full score) | Alaina | 20 | 5 (1 reading the reply, 1 prepare, 3 cost check) | 3.448 → 2.768 | 3.528 → 2.756 | 60.0k / 157.7k | $0.69 | best from iteration 8; prepare+setup 96, 5.8 per iteration |
 | channels64-precond-llm_only-r2 | 5 (round 3, full score) | Alaina | 20 | 9 (8 cost check, 1 prepare) | 3.447 → 2.860 | 3.513 → 2.920 | 81.1k / 97.6k | $0.47 | best from iteration 3; prepare+setup 121, 3.9 per iteration |
 | channels64-precond-llm_only-r3 | 5 (round 3, full score) | Alaina | 20 | 7 (3 prepare, 3 cost check, 1 reading the reply) | 3.441 → 2.588 | 3.523 → 2.619 | 71.4k / 229.1k | $0.98 | best from iteration 14; prepare+setup 45, 15.9 per iteration |
