@@ -32,8 +32,22 @@ PRICE_IN, PRICE_OUT = 0.95e-6, 4e-6        # Kimi, $ per token (used if llm.py c
 try:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "idea1"))
     from llm import cost_of
-except Exception:  # noqa: BLE001 - e.g. litellm not installed: fall back to Kimi's prices
-    cost_of = None
+except Exception:  # noqa: BLE001 - e.g. litellm not installed: read the price table from llm.py itself
+    def cost_of(spec, tin, tout, _cache={}):
+        if "prices" not in _cache:
+            import ast
+            import re as _re
+            src = (Path(__file__).resolve().parents[1] / "idea1" / "llm.py").read_text()
+            m = _re.search(r"^PRICES = (\{.*?^\})", src, _re.S | _re.M)
+            _cache["prices"] = ast.literal_eval(m.group(1)) if m else {}
+        if spec.startswith("prime:"):
+            rest = spec[len("prime:"):]
+            name = rest.partition("@")[0] if "@" in rest else (
+                rest.rpartition(":")[0] if rest.rpartition(":")[2] in ("minimal", "low", "medium", "high") else rest)
+        else:
+            name = spec.partition(":")[0]
+        price = _cache["prices"].get(name)
+        return None if price is None else (tin * price[0] + tout * price[1]) / 1e6
 
 
 def run_cost(spec, tin, tout):

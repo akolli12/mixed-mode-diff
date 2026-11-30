@@ -69,8 +69,8 @@ For every parameter of the parent program, what the next program did with it. `o
 
 | Mode | Calls | Tokens in | Tokens out | Dollars |
 |---|---|---|---|---|
-| ours | 100 | 333k | 166k | $0.98 |
-| score_only | 100 | 307k | 179k | $1.01 |
-| llm_only | 100 | 307k | 199k | $1.09 |
+| ours | 100 | 333k | 166k | $2.33 |
+| score_only | 100 | 307k | 179k | $2.40 |
+| llm_only | 100 | 307k | 199k | $2.61 |
 
 Plots: `test-by-contrast-channels-64-precond.png`, `search-channels-64-precond.png`

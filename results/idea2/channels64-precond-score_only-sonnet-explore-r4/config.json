@@ -1,0 +1,49 @@
+{
+  "family": "channels",
+  "N": 64,
+  "frame": "precond",
+  "mode": "score_only",
+  "iterations": 20,
+  "model": "prime:anthropic/claude-sonnet-5.5:medium",
+  "name": "channels64-precond-score_only-sonnet-explore-r4",
+  "tune_steps": 25,
+  "m": 30,
+  "maxit": 500,
+  "train": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "val": [
+    5,
+    6,
+    7,
+    8
+  ],
+  "test": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "levels": "every_other",
+  "timeout": 900,
+  "seed_only": false,
+  "explore": true,
+  "seed": null,
+  "commit": "58fdf05b2ed565d936e85754f4f9f7f940ef6028",
+  "uncommitted_changes": false
+}

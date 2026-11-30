@@ -355,3 +355,8 @@ Considered but not done yet: reporting *where* the solver struggles (error by re
 channels vs background, and Enzyme's sensitivity of the loss to the coefficient field) and
 search changes (several variants per call, or editing a non-best parent). The first is more
 work and is not a gradient with respect to θ; the second changes the search for every mode.
+
+**Fix (2026-11-30): `summarize.py` costs without litellm.** Where `llm.py` cannot be imported
+(no litellm), `summarize.py` used to fall back to Kimi's prices, which understated Sonnet's
+runs (step 13 shown as $3.08; it cost $7.34). It now reads the `PRICES` table from `llm.py`
+directly in that case.
