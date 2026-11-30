@@ -171,3 +171,44 @@ PATH="$HOME/.juliaup/bin:$PATH" caffeinate -i python/.venv/bin/python python/ide
 
 Steps 12–13 (Astra pilot and Phase 1a with a strong model) are still Alaina's and can use
 the same engine: e.g. `--model prime:openai/gpt-6.2-astra@low`.
+
+## 7. Update (2026-11-30 evening): the Sonnet pilot from the AMG seed beats AMG
+
+`results/idea2/pilot-amg-channels128-precond-ours-sonnet` (`prime:anthropic/claude-sonnet-5.5@medium`,
+`ours`, N = 128, `--m 10`, 5 calls, ~$0.26, 0 failed candidates). Validation 2.630 → 2.415,
+best from call 3:
+- **Call 2 made the gain:** instead of symmetric SOR before and after the coarse correction,
+  one forward sweep before and one backward sweep after (still a symmetric preconditioner).
+  Cost per iteration 17.5 → 11 matvecs; iterations rise slightly at low contrast and fall at
+  high contrast, so total work falls at every contrast.
+- Call 3 split the SOR weight per level (small gain); calls 4–5 resubmitted call 3's program.
+- The report flagged the new per-level weight as "no effect"; Sonnet did not act on it.
+
+**Rescored at N = 128 with `score_baselines.jl`** alongside all 30 Phase 1 best programs
+(Kimi round 3 and Alaina's Sonnet step 13), one machine, `channels` test split:
+
+| Method | Score | Iterations 10⁰ / 10⁴ / 10⁸ | Work 10⁰ / 10⁴ / 10⁸ (matvecs) | Cost per iteration | Prepare + setup |
+|---|---|---|---|---|---|
+| **Sonnet pilot, AMG seed** | **2.429** | 10 / 20 / 27 | 167 / 287 / 372 | 11.1 | 46 |
+| Best Kimi program (`score_only`-r1) | 2.526 | | | 3.3 | 8 |
+| Best Sonnet step-13 program (`llm_only`-sonnet-r3) | 2.561 | | | 3.8 | 10 |
+| AMG-PCG, Ruge–Stüben | 2.623 | 6 / 13 / 14 | 264 / 445 / 471 | 24.9 | 108 |
+| AMG-PCG, smoothed aggregation | 2.677 | 9 / 26 / 40 | 239 / 530 / 794 | 16.6 | 80 |
+| Other Sonnet step-13 programs | 2.57–3.08 | | | 3.6–11 | 125–950 |
+
+- **The pilot does ≈ 1.55× less work than the best AMG, at every contrast.** It is the only
+  method well clear of AMG; 3 of the 15 Sonnet step-13 programs are just below AMG, the
+  rest fall behind (exact coarse solves whose setup grows with the grid).
+- **Caveat (unchanged):** if AMG alone is credited with its operation count, it scores
+  ≈ 2.43–2.46, level with the pilot. The pilot's cost is also timed, and the hand-written
+  SGS shows the same ~2× timing overhead as AMG, so the timed comparison is even-handed.
+- **Noise:** timed costs vary between runs (some Kimi programs moved by up to ~0.1 from the
+  earlier N = 128 table), so differences under ~0.1 are within noise.
+- One 5-call run on one family: the long runs below are what make this a result.
+
+**Plan from here (in parallel):**
+- **Alaina:** step 13b (`--explore`, 3 modes × 5 repeats, Jacobi seed, N = 64).
+- **Artemis:** step 16, `ours` and `score_only` × 3 repeats, 30 calls, AMG seed, N = 128,
+  Sonnet 5.5 medium, **without** `--explore` (the command in section 6, with
+  `prime:anthropic/claude-sonnet-5.5@medium`), ~$25–30. Judged with `score_baselines.jl`
+  at N = 128; if a winner holds, check it on a second family.
