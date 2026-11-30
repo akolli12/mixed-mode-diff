@@ -197,6 +197,7 @@ def main():
     ap.add_argument("--levels", default="every_other", help='"every_other", "all", or comma-separated levels')
     ap.add_argument("--timeout", type=float, default=900, help="seconds allowed per evaluation")
     ap.add_argument("--seed-only", action="store_true", help="evaluate the starting program and stop")
+    ap.add_argument("--seed", help="starting program, a file in julia/idea2/seeds/ (default: the frame's simple seed)")
     args = ap.parse_args()
 
     out = REPO_ROOT / "results" / "idea2" / args.name
@@ -224,7 +225,7 @@ def main():
         with (out / "candidates.jsonl").open("a") as fh:
             fh.write(json.dumps(row) + "\n")
 
-    seed_code = (REPO_ROOT / "julia" / "idea2" / "seeds" / SEEDS[args.frame]).read_text()
+    seed_code = (REPO_ROOT / "julia" / "idea2" / "seeds" / (args.seed or SEEDS[args.frame])).read_text()
     ev = evaluate(seed_code)
     if not ev.get("ok"):
         sys.exit(f"The starting program failed: {ev}")

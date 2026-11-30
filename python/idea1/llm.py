@@ -11,7 +11,8 @@
 
 A model is named by its Kimi model id, optionally with ":think" or ":nothink" to switch
 thinking on or off explicitly (e.g. "kimi-k3", "kimi-k2.6:think", "kimi-k2.6:nothink");
-without either, the API's default applies. "mock" is a fake model that makes small random
+without either, the API's default applies. "prime:<model id>@<effort>" is a model from
+Prime Intellect's inference API (PRIME_API_KEY in `.env`; see PrimeEngine). "mock" is a fake model that makes small random
 updates without calling any API, for testing the pipeline ("mock:wild" proposes values
 so large that the program diverges, for testing that case).
 """
@@ -43,17 +44,22 @@ class NoAnswerError(Exception):
     This is the model's failure on that step, not an API error, so it is never retried."""
 
 
-def kimi_api_key() -> str:
-    key = os.environ.get("KIMI_API_KEY", "").strip()
+def env_value(var: str, required: bool = True) -> str:
+    """A setting from the environment, or from the `.env` file at the repo root."""
+    key = os.environ.get(var, "").strip()
     env_file = REPO_ROOT / ".env"
     if not key and env_file.exists():
         for line in env_file.read_text().splitlines():
             name, _, value = line.partition("=")
-            if name.strip() == "KIMI_API_KEY":
+            if name.strip() == var:
                 key = value.strip().strip("'\"")
-    if not key:
-        raise RuntimeError(f"No Kimi API key. Put KIMI_API_KEY=sk-... in {env_file}")
+    if not key and required:
+        raise RuntimeError(f"No {var}. Put {var}=... in {env_file}")
     return key
+
+
+def kimi_api_key() -> str:
+    return env_value("KIMI_API_KEY")
 
 
 class KimiEngine(LiteLLMEngine):
@@ -74,6 +80,7 @@ class KimiEngine(LiteLLMEngine):
         self.spec = spec
         self.option = option
         self.api_key = kimi_api_key()
+        self.api_base = KIMI_BASE_URL
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -119,7 +126,7 @@ class KimiEngine(LiteLLMEngine):
         stream = completion(
             model=self.model_string,
             messages=messages,
-            api_base=KIMI_BASE_URL,
+            api_base=self.api_base,
             api_key=self.api_key,
             stream=True,
             stream_options={"include_usage": True},  # token counts arrive in the last chunk
@@ -140,6 +147,43 @@ class KimiEngine(LiteLLMEngine):
                 if choice.finish_reason:
                     finish_reason = choice.finish_reason
         return "".join(parts), usage, finish_reason
+
+
+class PrimeEngine(KimiEngine):
+    """A model from Prime Intellect's OpenAI-compatible inference API, named
+    "prime:<model id>" or "prime:<model id>@<reasoning effort>", e.g.
+    "prime:anthropic/claude-sonnet-5.5@medium" (model ids as listed by GET /models).
+    Key: PRIME_API_KEY in `.env`; PRIME_TEAM_ID, if set, bills a team account.
+    Same streaming, retries and token counting as KimiEngine."""
+
+    def __init__(self, spec: str):
+        name, _, effort = spec.removeprefix("prime:").partition("@")
+        LiteLLMEngine.__init__(self, model_string="openai/" + name, cache=False)
+        self.spec = spec
+        self.option = ""
+        self.effort = effort
+        self.api_key = env_value("PRIME_API_KEY")
+        self.api_base = PRIME_BASE_URL
+        self.team = env_value("PRIME_TEAM_ID", required=False)
+        self.calls = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self._lock = threading.Lock()
+
+    def lite_llm_generate(self, content, system_prompt=None, **kwargs) -> str:
+        return KimiEngine.lite_llm_generate(self, content, system_prompt, **kwargs)
+
+    def _stream_once(self, messages, extra):
+        extra = dict(extra, max_tokens=PRIME_MAX_TOKENS)
+        if self.effort:
+            extra["reasoning_effort"] = self.effort
+        if self.team:
+            extra["extra_headers"] = {"X-Prime-Team-ID": self.team}
+        return KimiEngine._stream_once(self, messages, extra)
+
+
+PRIME_BASE_URL = "https://api.pinference.ai/api/v1"
+PRIME_MAX_TOKENS = 64000   # output budget per call, reasoning included
 
 
 class MockEngine(LiteLLMEngine):
@@ -168,4 +212,6 @@ class MockEngine(LiteLLMEngine):
 
 
 def get_engine(spec: str):
-    return MockEngine(spec) if spec.startswith("mock") else KimiEngine(spec)
+    if spec.startswith("mock"):
+        return MockEngine(spec)
+    return PrimeEngine(spec) if spec.startswith("prime:") else KimiEngine(spec)

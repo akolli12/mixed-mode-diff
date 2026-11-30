@@ -1,0 +1,48 @@
+{
+  "family": "channels",
+  "N": 128,
+  "frame": "precond",
+  "mode": "ours",
+  "iterations": 5,
+  "model": "kimi-k2.6:nothink",
+  "name": "pilot-amg-channels128-precond-ours",
+  "tune_steps": 25,
+  "m": 10,
+  "maxit": 500,
+  "train": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "val": [
+    5,
+    6,
+    7,
+    8
+  ],
+  "test": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "levels": "every_other",
+  "timeout": 900,
+  "seed_only": false,
+  "seed": "precond_sa_amg.jl",
+  "commit": "2d8ed565ae8448ad3fc64bc76b31c5e6136585d3",
+  "uncommitted_changes": true
+}

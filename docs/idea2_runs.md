@@ -10,7 +10,17 @@ Fill in **Who** when we split the work, update **Status** as steps finish, add o
 finished run to the **Run log**, and write each step's headline result in the **Results log**
 at the bottom.
 
-## Where things stand (2026-11-29)
+## Update (2026-11-30, Artemis)
+
+Details in **[idea2_phase2.md](idea2_phase2.md)**. Steps 4 and 14 done for `channels`
+(baselines scored by the harness itself, `julia/idea2/score_baselines.jl`): at N = 64 the
+best Phase 1 programs are level with AMG-PCG, at N = 128 they fall behind. Step 15 done: an
+AMG seed (`seeds/precond_sa_amg.jl`, `search.py --seed`, use `--m 10`) that scores like
+AlgebraicMultigrid.jl. Step 11 done: `--model prime:<model id>@<effort>` (Prime
+Intellect). A Kimi pilot from the AMG seed ran (no improvement in 5 calls). Next: a Claude
+Sonnet 5.5 pilot, then Phase 2 runs from the AMG seed at N = 128.
+
+## Where things stood (2026-11-29)
 
 **Done (Alaina):** pilots (steps 2–3), Phase 1a on `channels` + `precond` (step 5, three
 rounds as the score was fixed; round 3 = full score, 5 repeats), Phase 1b on `channels` +
@@ -138,18 +148,18 @@ Julia process), CPU permitting.
 | 1 | Housekeeping | C | – | Alaina | – | 0 | 10 min | free | **done** |
 | 2 | Pilot, `precond` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 2.714 → 2.031, no Enzyme failures; pilot2 (old harness) 1.743 |
 | 3 | Pilot, `solver` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 3.452 → 2.562, no Enzyme failures (pilot2: 4/5 failed) |
-| 4 | Full baseline sweep (small code change, then run) | C | – | Artemis | – | 0 | ~1–2 h | free | pilot done (N = 128, 1 instance) |
+| 4 | Full baseline sweep (small code change, then run) | C | – | Artemis | – | 0 | ~1–2 h | free | `channels` N = 64 done in work units (`julia/idea2/score_baselines.jl`, see the results log); other families and N = 128 to do |
 | 5 | Phase 1a: `channels`, `precond`, 3 modes (Kimi); round 3: 5 repeats | R | 2 | Alaina | 15 (round 3) | 300 | one night (3 terminals in parallel) | $12.91 (round 3) | done: round 3 (full score, 5 repeats), see the results log |
 | 6 | Summary script `python/idea2/summarize.py` | C | write while 5 runs | Alaina | – | 0 | – | free | done (2026-11-22) |
 | 7 | Phase 1b: `channels`, `solver`, 3 modes × 3 repeats (Kimi) | R | 3 | Alaina | 9 | 180 | one night (3 terminals) | $10.65 | done (full work score) |
 | 8 | Checkpoint: do the modes differ on `channels`? | both | 5, 6, 7 | both | – | 0 | 1 h | free | done (2026-11-27): no significant difference; step 9 skipped |
 | 9 | Phase 1c: the other 4 families × 2 frames × 3 modes × 3 repeats (Kimi) | R | 8 (only if the modes differ) | Alaina | 72 | 1,440 | ~1–2 days | ~$65 (measured: ~$0.60 per precond run, ~$1.20 per solver run); precond only ~$22 | skipped (2026-11-27) |
 | 10 | Ablation of the report's parts (Kimi) | R + C | 5 | Alaina | 9–12 | 180–240 | ~4–6 h | ~$5 | to do |
-| 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Alaina (with Claude) | – | 0 | 1–2 h | free | to do |
+| 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Artemis (with Claude) | – | 0 | 1–2 h | free | done (2026-11-30): `--model prime:<model id>@<effort>`, see `idea2_phase2.md` |
 | 12 | Astra pilot: cost and time per call | R | 11 | Alaina | 2 | 10 | ~1 h | ~$5 | to do |
 | 13 | Phase 1a with Astra (low reasoning) | R | 8, 12 | Alaina | 9 | 180 | ~5–10 h | ~$55 | to do |
-| 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines to do |
-| 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | to do |
+| 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines done for `channels` N = 64 (2026-11-30) |
+| 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | AMG done (`seeds/precond_sa_amg.jl`, multilevel, `search.py --seed`; use `--m 10`); SGS skipped (AMG is the target) |
 | 16 | Phase 2 runs with Astra (medium reasoning) | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | to do |
 | 17 | Generalization: best programs at N = 128 (small script) | C + R | 16 | Artemis | – | 0 | ~1 h | free | to do |
 | 18 | Helmholtz (stretch): GMRES harness, complex arithmetic, training loss | C | 16 | Artemis | TBD | TBD | TBD | TBD | only if time |
@@ -480,6 +490,7 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 
 | Run name | Step | Who | Calls | Failed candidates | Validation score (seed → best) | Test score (seed → best) | Tokens in / out | Cost | Notes |
 |---|---|---|---|---|---|---|---|---|---|
+| pilot-amg-channels128-precond-ours | 16 (pilot, Kimi) | Artemis | 5 | 3 (1 loading the code: `SparseMatrixCSC`; 2 cost check, one a BoundsError) | 2.614 → 2.614 | 2.637 → 2.638 (seed kept) | 23.4k / 21.5k | ~$0.11 | AMG seed, N = 128, `--m 10`; best try halved iterations at 10⁸ but cost 41 matvecs per iteration |
 | pilot4-channels64-precond-ours | 2 | Alaina | 5 | 2 (timeout > 900 s; Cholesky of a non-SPD coarse matrix) | 2.559 → 1.829 | 2.714 → 2.031 | 13.0k / 36.3k | ~$0.16 | all programs: Cholesky coarse solve in `prepare` |
 | pilot4-channels64-solver-ours | 3 | Alaina | 5 | 2 (mutating a NamedTuple; Cholesky of a non-SPD coarse matrix) | 3.397 → 2.470 | 3.452 → 2.562 | 14.0k / 94.9k | ~$0.39 | two replies hit the 32k output cap |
 | pilot5-channels64-precond-ours | 5 (work score check) | Alaina | 5 | 2 (a bug caught at the cost check; one timeout > 900 s) | 3.143 → 2.710 | 3.296 → 2.783 (iterations only 2.714 → 1.518) | 18.8k / 65.6k | ~$0.28 | first run with the work score; best costs 18.4 matvecs per iteration |
@@ -535,6 +546,9 @@ the folder it came from.
 |---|---|---|---|---|
 | 0 | | Artemis | Enzyme's gradients through all solver iterations match finite differences | `julia/idea2/check_harness.jl` |
 | 0 | | Artemis | Tuning the Jacobi-polynomial seed alone lowers its median iterations at contrast 10⁴ from 480 to 371 | |
+| 15 | 2026-11-30 | Artemis | Strong seed `julia/idea2/seeds/precond_sa_amg.jl`: multilevel smoothed-aggregation AMG in plain Julia within the rules (hierarchy in `prepare`, prolongations as row vectors, dense Cholesky on the coarsest ≤ 100 unknowns; θ = fine SOR weight, coarser-level SOR weight, coarse-correction weight; THETA0 = standard V-cycle with symmetric Gauss–Seidel). Test score (`channels`, untuned): 2.620 at N = 64, 2.690 at N = 128, vs AlgebraicMultigrid.jl 2.598 / 2.679; through `search.py --seed-only` after tuning, 2.560 at N = 64. Use **`--m 10`**: with the default m = 30, AMG reaches round-off within the training iterations (loss ≈ −15), the gradient is noise and the report's check fails (Enzyme −1.8 vs finite differences −126); with m = 10 they agree to 2e-4 and an evaluation takes ~53 s at N = 64. Two bugs found on the way, for anyone writing V-cycles: post-smoothing must repeat the pre-smoothing order (forward, then backward) to keep the preconditioner symmetric, and a 20-step power iteration underestimates ρ(D⁻¹A) at high contrast (Gershgorin bound used instead). `search.py` starts whatever `julia` is first on the PATH; it must be the 1.11 of the Manifest (e.g. `PATH=~/.juliaup/bin:$PATH`). | `julia/idea2/seeds/precond_sa_amg.jl` |
+| 17 (early) | 2026-11-30 | Artemis | The same comparison at N = 128 (programs found at N = 64, unchanged). AMG-PCG Ruge–Stüben 2.623 (14 iterations at 10⁸), smoothed aggregation 2.679; only `score_only`-r1 still beats them (2.527, 1.25× less work than Ruge–Stüben), but its iterations double with the grid (43 → 99 at 10⁸) while AMG's stay flat (12 → 14), so it would lose at N = 256. The other two N = 64 winners fall behind AMG (`ours`-r2 2.737, `ours`-r3 2.780): their dense coarse solves and prepare grow from 24–30 to 175–195 matvecs. With AMG's V-cycle at its operation count, AMG scores ≈ 2.43–2.46, ahead of every program. So the found programs do not beat AMG once the grid grows. | `results/idea2/baselines-work/channels128.*` |
+| 4, 14 | 2026-11-30 | Artemis | Baselines in work units, through the harness's own `evaluate_iterations` (AMG from AlgebraicMultigrid.jl, V-cycle with symmetric Gauss–Seidel, hierarchy built in `prepare` so its setup counts), with all 15 round-3 best programs and the tuned seed rescored on the same machine. Test score: AMG-PCG Ruge–Stüben 2.565 (12 iterations at 10⁸, 23.0 matvecs per V-cycle, setup 113), smoothed aggregation 2.598 (36 iterations at 10⁸, 15.9, setup 80), SGS-PCG 2.944, Jacobi-PCG 2.978, tuned seed 3.255. 3 of 15 best programs beat both AMGs: `score_only`-r1 2.389 (1.5× less work than Ruge–Stüben), `ours`-r2 2.506, `ours`-r3 2.554 (4 unconverged); `llm_only`-r5 2.584 is between them. The best programs win by cheap iterations (4.6–8.6 matvecs) and small setup (24–31), not by fewer iterations. Caveat: timed, AMG's V-cycle costs about 2× its operation count (7.9 and 12.4 matvecs counted; the hand-written SGS shows the same 2×). Counting AMG's operations instead puts it at ≈ 2.40, level with the best program. So at N = 64: on par with AMG, ahead under the harness's own rule. | `results/idea2/baselines-work/channels64.*` |
 | 5 (round 3) | 2026-11-27 | Alaina | Precond, full score, 5 repeats (tuned seed ≈ 3.28 on test; untuned 3.53). Mean best test score: `ours` 2.70 (SD 0.15), `llm_only` 2.78 (0.22), `score_only` 2.80 (0.25); ranks `ours` 2, 4, 6, 8, 10, `score_only` 1, 9, 11, 12, 14, `llm_only` 3, 5, 7, 13, 15. `ours` is ahead by about 0.08–0.10 (≈1.2× less work) and leads on validation after every 5 calls, but permutation tests give p = 0.44 (vs `score_only`) and 0.49 (vs `llm_only`); at this spread a 0.1 difference needs roughly 60 runs per mode to confirm. Use of the report is now clear: a parameter stuck at a bound gets its bound widened in 62% of cases (8/13) vs 3% (1/31) in `score_only`; a no-effect parameter is dropped 92% (11/12) vs 50% (8/16); 28% of replies cite the report vs 4%. Every best program does less work than the tuned seed (1.7–8×). $12.91 for 15 runs. | `results/idea2/channels64-precond-*`, `results/idea2/summary-precond-round3/` |
 | 6 | 2026-11-22 | Alaina | Use of the gradient report, pooled over all 27 `channels` runs of Phase 1a–b (`summarize.py`): a parameter the report flags as having no effect is gone from the next program 78% of the time in `ours` (78/100) vs 40% in `score_only` (68/172), which computes the same report but does not show it; unflagged parameters disappear 33% / 38% of the time. A parameter flagged as stuck at a bound gets that bound widened 18% (6/34) vs 13% (7/52), the same as the control rate for unflagged parameters (13% / 12%). 22% of `ours` replies cite the report's terms (37/171) vs 1% (2/176). So Kimi reads the report and prunes parameters it calls useless, but does not widen stuck bounds, and the pruning has not shown up as better programs. Most no-effect cases come from round 1 (70 of 100). | `results/idea2/summary-*/summary.md` |
 | 7 | 2026-11-22 | Alaina | Solver frame, full work score (seed ≈ 3.53 on test). Best test scores: `score_only` 3.30 / 3.54 / 3.22 (mean 3.35), `ours` 3.44 / 3.65 / 3.11 (3.40), `llm_only` 3.63 / 3.22 / 3.57 (3.47). Gains are small (best run `ours`-r3, 2.6× less work than the seed), 4 of 9 best programs do worse than the seed on test despite better validation scores, and every best program stalls at the highest contrast (median ≈ 540 iterations, extrapolated past the 500 cap). No mode difference: ranks `ours` 1, 5, 9; `score_only` 3, 4, 6; `llm_only` 2, 7, 8. Output tokens were high (200–316k per run). | `results/idea2/channels64-solver-*` |

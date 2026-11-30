@@ -41,11 +41,15 @@ python3.11 -m venv python/.venv && python/.venv/bin/pip install -r python/requir
 The dataset generators, audit and Idea 2 baselines also need
 `pip install numpy scipy h5py pyamg matplotlib`.
 
-For the LLM runs, put your Kimi key in a file `.env` at the repo root (git ignores it):
+For the LLM runs, put your keys in a file `.env` at the repo root (git ignores it):
 
 ```
 KIMI_API_KEY=sk-...
+PRIME_API_KEY=...        # Prime Intellect, for --model prime:<model id>@<effort>
 ```
+
+Prime Intellect models are named by their id from its `GET /models` list, with the reasoning
+effort after `@`, e.g. `--model prime:anthropic/claude-sonnet-5.5@medium`.
 
 ## Idea 1: LLM optimizers vs. exact gradients
 
@@ -115,8 +119,10 @@ the baseline sweeps, about an hour).
 Each iteration the LLM sees the best program so far and its validation results, and writes
 a new one. The program is compiled, its tunable numbers θ are tuned with Enzyme gradients
 of a training loss (mean log10 ‖r‖/‖b‖ after a fixed number of iterations), and it is scored
-on validation instances by its iterations to ‖r‖/‖b‖ ≤ 1e-8 (score = mean log10 iterations;
-for runs that hit the cap, the count is extrapolated from the convergence rate). The best
+on validation instances by the work it takes to reach ‖r‖/‖b‖ ≤ 1e-8, in matrix–vector
+product equivalents: prepare + setup + iterations × (1 + cost of one iteration), score =
+mean log10 work (for runs that hit the cap, the iteration count is extrapolated from the
+convergence rate; see `docs/idea2_changes.md`). The best
 program so far is the parent of the next iteration. Two kinds of program (`--frame`):
 
 - `precond`: the LLM writes a preconditioner `setup`/`precond!`; a fixed flexible CG applies it.
@@ -131,7 +137,9 @@ Three feedback modes (`--mode`), compared at the same number of LLM calls:
 | `ours` | Enzyme tuning | + the gradient report (sensitivities, θ at bounds, loss by contrast) |
 
 The starting programs are in `julia/idea2/seeds/` (Jacobi polynomial preconditioner;
-damped Jacobi with momentum). Check the harness for free (Enzyme vs finite differences,
+damped Jacobi with momentum; and a strong one, `precond_sa_amg.jl`, multilevel
+smoothed-aggregation AMG, chosen with `--seed precond_sa_amg.jl` and run with `--m 10` so the
+training loss stays above round-off). Check the harness for free (Enzyme vs finite differences,
 tuning, iteration counts), then run a search (`--model mock` tests the loop for free):
 
 ```
@@ -144,3 +152,17 @@ Training instances 1–4 and validation instances 5–8 come from the train spli
 the best program and the starting program are scored on all test-split instances.
 `search.py --help` lists every option. Outputs in `results/idea2/<name>/`: `config.json`,
 `candidates.jsonl` (every reply, program and evaluation), `test.json`.
+
+To compare with standard solvers in the same work units, `julia/idea2/score_baselines.jl`
+scores Jacobi-, symmetric Gauss–Seidel- and AMG-PCG (AlgebraicMultigrid.jl, smoothed
+aggregation and Ruge–Stüben) on the test split through the harness's own scoring, and
+rescores the best program of each given run folder on the same machine. AlgebraicMultigrid
+is kept in its own environment, `julia/idea2/baselines`, stacked on the load path:
+
+```
+julia --project=julia/idea2/baselines -e 'using Pkg; Pkg.instantiate()'   # once
+JULIA_LOAD_PATH="@:$PWD/julia/idea2/baselines:@stdlib" julia --project=julia \
+    julia/idea2/score_baselines.jl channels 64 results/idea2/channels64-precond-*-r*
+```
+
+Outputs in `results/idea2/baselines-work/<family><N>.json` and `.md`.
