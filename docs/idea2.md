@@ -31,7 +31,7 @@ so we know where AMG-PCG struggles. These are the reference curves for Part 2.
    mode (the LLM is random), then `solver`, then the other families. Full grid: 3 modes ×
    2 frames × 5 families × 3 repeats = 90 runs; expand only if the first results justify
    it. Suggested naming: `<family><N>-<frame>-<mode>-r<repeat>`.
-2. **Summary script** (`python/idea2/summarize.py`, to write), from `candidates.jsonl`
+2. **Summary script** (`python/idea2/summarize.py`, done), from `candidates.jsonl`
    and `test.json`:
    - test iterations vs contrast for each run's best program (final quality; does it stay
      fast as contrast grows?),
@@ -42,8 +42,8 @@ so we know where AMG-PCG struggles. These are the reference curves for Part 2.
 
 ### Step 3: Part 2 — beat the state of the art (strongest available model)
 1. **Count work, not only iterations.** Done for the search (score = mean log10 of
-   iterations × (1 + cost per iteration in matvecs); see "How the loop works"); still to
-   do for the baselines, so they are compared in the same units.
+   prepare + setup + iterations × (1 + cost per iteration), in matvecs; see "How the loop
+   works"); still to do for the baselines, so they are compared in the same units.
 2. **Strong seeds** in `julia/idea2/seeds/`: a symmetric Gauss–Seidel preconditioner and a
    two-level smoothed-aggregation AMG, written in plain Julia within the rules (θ = smooth knobs only,
    e.g. smoothing weights; discrete choices such as the coarsening fixed in `setup`).
@@ -74,9 +74,11 @@ matching training loss.
 | Starting programs (one per search space) | done | `julia/idea2/seeds/` |
 | Python ↔ Julia bridge | done | `julia/idea2/server.jl` |
 | Search loop + prompts, 3 feedback modes | done, tested end to end with the mock model | `python/idea2/search.py`, `python/idea2/prompts.py` |
-| Kimi pilot | first try (thinking on) returned no code; see "Notes" | not committed |
-| Part 1 experiments, summary script | not started | |
-| Part 2 (work counting, strong seeds, engine for the strongest model) | not started | |
+| Kimi pilots | done (`kimi-k2.6:nothink`); led to the changes in `docs/idea2_changes.md` | `results/idea2/pilot*` |
+| Part 1 experiments (`channels`, both frames) | done; no significant difference between modes, the LLM acts on the report; other families skipped | `docs/idea2_runs.md` ("Results so far"), `results/idea2/` |
+| Summary and rescoring scripts | done | `python/idea2/summarize.py`, `python/idea2/rescore.py` |
+| Work counting | done in the harness (prepare + setup + iterations × (1 + cost), in matvecs); baselines still to do | `julia/idea2/harness.jl` |
+| Part 2 (strong seeds, engine for the strongest model, runs) | engine in progress; seeds and runs not started | |
 | Helmholtz | data and baselines only | `data/helmholtz/`, `python/helmholtz.py` |
 
 ## The problems
@@ -214,6 +216,19 @@ a candidate roughly 15–60 s depending on its cost; plus the LLM call.
 
 ## Notes from what we've run so far
 
+- **Iteration counts get gamed; count all the work.** Scored by iterations, the LLM built
+  dense multilevel coarse spaces whose iterations cost up to 24,000 matvecs; scored by
+  iterations × cost, it moved the work into `prepare`. The score now counts prepare +
+  setup + iterations × (1 + cost), and a program above 50 matvecs per iteration is rejected
+  at once (details and numbers in `docs/idea2_changes.md`, rounds 2–3).
+- **Enzyme cannot differentiate LAPACK factorisations** (`inv`/`lu` → getrf, `eigen` →
+  syevr), even on θ-independent matrices; programs put them in `prepare(P)`, which runs
+  outside AD. `cholesky` + `ldiv!` works.
+- **One BLAS thread** (`harness.jl`): with several threads, dense products looked cheaper
+  than they are and the cost measurement depended on machine load.
+- **Kimi without thinking** writes many drafts of a program in one reply unless the prompt
+  asks for exactly one complete code block; `search.py` takes the last complete one.
+
 - **Kimi with thinking on ran out of output tokens.** First pilot attempt:
   `kimi-k2.6:think`, `--frame precond --mode ours`, `channels`, N = 64. The seed scored
   2.564, but all 3 LLM calls hit the default output limit of 32,768 tokens while still
@@ -222,7 +237,8 @@ a candidate roughly 15–60 s depending on its cost; plus the LLM call.
   program needs more room than tuning a few numbers did in Part A. Options: use
   `kimi-k2.6:nothink` (fast, ~$0.02 per call), or pass a larger `max_tokens` to the
   `completion(...)` call in `python/idea1/llm.py` (`KimiEngine.lite_llm_generate`), if
-  the API allows it (slower and pricier per call, but likely better code).
+  the API allows it (slower and pricier per call, but likely better code). We chose
+  `kimi-k2.6:nothink`.
 - **Loaded modules must be kept alive.** `load_candidate` pushes each module onto
   `LOADED_MODULES`; without that the GC frees the code and Enzyme segfaults.
 - **c0 in the Jacobi-polynomial seed** has zero gradient at θ0 (CG is invariant to scaling

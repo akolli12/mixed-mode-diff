@@ -1,9 +1,24 @@
 # Changes to the Idea 2 code after the first Kimi pilots
 
 Notes for Artemis on what was changed in the Idea 2 code (and in `python/idea1/llm.py`),
-why, and how to check it. Round 1 (below) is committed (f6592fd); round 2 (the work-based
-score, at the end) is not yet. Round 1 is backward compatible: the seeds and any program
-without `prepare` behave exactly as before. Round 2 changes the score of every program.
+why, and how to check it. All three rounds are committed (round 1 in f6592fd, rounds 2 and 3
+and the summary script in cfcd651). Round 1 is backward compatible: the seeds and any
+program without `prepare` behave exactly as before. Rounds 2 and 3 change the score of every
+program.
+
+In short:
+- **Round 1** (after the first pilots): an optional `prepare(P)` that runs outside Enzyme
+  (for factorisations Enzyme cannot differentiate), a prompt that asks for one complete
+  program, picking the last complete code block, a hint when autodiff fails, streaming
+  Kimi calls.
+- **Round 2** (after Phase 1a round 1 was gamed by expensive iterations): score = mean log10
+  work in matvec equivalents, a cost check that rejects programs above 50 matvecs per
+  iteration, one BLAS thread.
+- **Round 3** (after round 2 was gamed through `prepare`): prepare and setup count as work,
+  a steadier cost measurement, API outages waited out instead of using up calls, silenced
+  Julia 1.12 warnings, `rescore.py` and `summarize.py`.
+
+What the runs found is in `docs/idea2_runs.md` ("Results so far (draft)" and the Results log).
 
 ## Why: what the pilots showed
 

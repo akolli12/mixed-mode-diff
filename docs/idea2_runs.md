@@ -10,6 +10,47 @@ Fill in **Who** when we split the work, update **Status** as steps finish, add o
 finished run to the **Run log**, and write each step's headline result in the **Results log**
 at the bottom.
 
+## Where things stand (2026-11-29)
+
+**Done (Alaina):** pilots (steps 2–3), Phase 1a on `channels` + `precond` (step 5, three
+rounds as the score was fixed; round 3 = full score, 5 repeats), Phase 1b on `channels` +
+`solver` (step 7), the summary script (step 6) and the checkpoint (step 8). Step 9 (other
+families) is skipped; see the note under step 8.
+
+**Main results so far:** "Results so far (draft)" below. In short: (1) iteration counts get
+gamed, so the score counts all the work (prepare + setup + iterations × (1 + cost), in
+matvecs); (2) under that score every run beats the starting program (1.7–8× less work in
+the precond frame), and `ours` has the best mean and smallest spread but is not
+significantly better (p ≈ 0.45); (3) the LLM clearly acts on the gradient report (widens
+stuck bounds 62% vs 3%, drops no-effect parameters 92% vs 50%). Tables and plots:
+`results/idea2/summary-precond-round3/summary.md` (also `summary-solver/`).
+
+**What changed in the code since the plan was written:** `docs/idea2_changes.md` (rounds 1–3,
+all committed). The ones that matter for new work:
+- programs may define `prepare(P)` (outside Enzyme) for factorisations; `setup`/`init` then
+  take `(P, C, θ)`;
+- the score is mean log10 work in matvecs, from `evaluate_iterations` in
+  `julia/idea2/harness.jl` (`cost_per_iteration`, `fixed_cost`); programs above 50 matvecs
+  per iteration are rejected (`MAX_COST`);
+- `python/idea2/summarize.py` and `rescore.py` produce the tables from run folders.
+
+**Open, for Artemis:**
+- **Step 4 + 14: baselines in the same work units.** The full baseline sweep, reporting for
+  Jacobi-, symmetric Gauss–Seidel- and AMG-PCG the work to 1e-8 per test problem in matvec
+  equivalents as the harness counts it: setup (e.g. building the AMG hierarchy) as the
+  fixed part, plus iterations × (1 + cost of one preconditioner application), on the same
+  test split (channels, N = 64, 16 instances × 9 contrast levels). This is what the paper
+  needs to say how the best programs compare with AMG.
+- **Step 15: strong seeds.** Symmetric Gauss–Seidel and two-level smoothed-aggregation AMG
+  in `julia/idea2/seeds/`, within the current rules: factorisations in `prepare`,
+  prolongations stored as index/weight vectors (dense n-row matrices are rejected by the
+  cost check), θ = smooth knobs only. `julia/idea2/tests/precond_twolevel_index.jl` is a
+  small example of the pattern. Check them with `check_harness.jl`.
+- **Step 16 onward** depends on the stronger model (steps 11–13, in progress).
+
+**In progress (Alaina):** the engine for the stronger model (step 11), then a 5-call pilot
+(step 12).
+
 ## What is being varied
 
 | | Values | Option |
@@ -98,13 +139,13 @@ Julia process), CPU permitting.
 | 2 | Pilot, `precond` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 2.714 → 2.031, no Enzyme failures; pilot2 (old harness) 1.743 |
 | 3 | Pilot, `solver` frame (Kimi) | R | 0 | Alaina | 1 | 5 | ~45–60 min | ~$0.10 | done (pilot4): test 3.452 → 2.562, no Enzyme failures (pilot2: 4/5 failed) |
 | 4 | Full baseline sweep (small code change, then run) | C | – | Artemis | – | 0 | ~1–2 h | free | pilot done (N = 128, 1 instance) |
-| 5 | Phase 1a: `channels`, `precond`, 3 modes × 3 repeats (Kimi) | R | 2 | Alaina | 9 | 180 | ≤ 11 h overnight (3 terminals in parallel) | $4.21 per round | round 3 (full score, 5 repeats) to run |
+| 5 | Phase 1a: `channels`, `precond`, 3 modes (Kimi); round 3: 5 repeats | R | 2 | Alaina | 15 (round 3) | 300 | one night (3 terminals in parallel) | $12.91 (round 3) | done: round 3 (full score, 5 repeats), see the results log |
 | 6 | Summary script `python/idea2/summarize.py` | C | write while 5 runs | Alaina | – | 0 | – | free | done (2026-11-22) |
 | 7 | Phase 1b: `channels`, `solver`, 3 modes × 3 repeats (Kimi) | R | 3 | Alaina | 9 | 180 | one night (3 terminals) | $10.65 | done (full work score) |
-| 8 | Checkpoint: do the modes differ on `channels`? | both | 5, 6, 7 | both | – | 0 | 1 h | free | to do |
-| 9 | Phase 1c: the other 4 families × 2 frames × 3 modes × 3 repeats (Kimi) | R | 8 (only if the modes differ) | Alaina | 72 | 1,440 | ~1–2 days | ~$29 | to do |
+| 8 | Checkpoint: do the modes differ on `channels`? | both | 5, 6, 7 | both | – | 0 | 1 h | free | done (2026-11-27): no significant difference; step 9 skipped |
+| 9 | Phase 1c: the other 4 families × 2 frames × 3 modes × 3 repeats (Kimi) | R | 8 (only if the modes differ) | Alaina | 72 | 1,440 | ~1–2 days | ~$65 (measured: ~$0.60 per precond run, ~$1.20 per solver run); precond only ~$22 | skipped (2026-11-27) |
 | 10 | Ablation of the report's parts (Kimi) | R + C | 5 | Alaina | 9–12 | 180–240 | ~4–6 h | ~$5 | to do |
-| 11 | Prime Intellect engine in `python/idea1/llm.py` | C | – | Artemis | – | 0 | 1–2 h | free | to do |
+| 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Alaina (with Claude) | – | 0 | 1–2 h | free | to do |
 | 12 | Astra pilot: cost and time per call | R | 11 | Alaina | 2 | 10 | ~1 h | ~$5 | to do |
 | 13 | Phase 1a with Astra (low reasoning) | R | 8, 12 | Alaina | 9 | 180 | ~5–10 h | ~$55 | to do |
 | 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines to do |
@@ -252,6 +293,14 @@ Run the summary script on the 18 `channels` runs. If the three modes clearly dif
 iterations, or best validation score per call), expand to step 9; if not, discuss before
 spending more. Either way, record the answer in the Results log.
 
+**Outcome (2026-11-27): step 9 is skipped.** On `channels` the three modes do not differ
+significantly in either frame (precond, 5 repeats: `ours` 2.70, `llm_only` 2.78,
+`score_only` 2.80, permutation p = 0.44–0.87; solver, 3 repeats: p = 0.50–0.80). With this
+run-to-run spread, a difference of 0.1 would need roughly 60 runs per mode to confirm, and
+repeating the comparison on four more families would cost about $65 of the remaining ~$62
+of Kimi credit. The budget goes to the stronger model (steps 11–13) instead. A
+precond-only version of step 9 (36 runs, ~$22) remains possible if the paper needs breadth.
+
 ### Step 10. Ablation
 
 Rerun `ours` with one part of the gradient report removed at a time (sensitivities, bound
@@ -352,6 +401,78 @@ git pull --rebase && git push
 Commit every finished Phase 1 or Phase 2 run with the code it ran on (`config.json` records
 the commit); pilots and failed runs can stay local.
 
+## Results so far (draft)
+
+A summary of what the runs above show, for the Idea 2 section of the report. Numbers are
+from the Results log; the tables come from `python/idea2/summarize.py`
+(`results/idea2/summary-*/summary.md`). This is an outline of findings, not report prose.
+
+**Setup in one line.** Kimi K2.6 (no thinking) writes a preconditioner (inside flexible CG)
+or a whole iterative solver for 2D high-contrast diffusion (`channels`, N = 64); Enzyme tunes
+its numbers θ; three feedback modes differ only in what the LLM sees afterwards (`llm_only`:
+scores; `score_only`: scores + tuned θ; `ours`: also the gradient report). 20 LLM calls per
+run; best program chosen on validation instances, reported on 16 test instances at all 9
+contrast levels.
+
+**Finding 1: the objective has to count all the work, or the search games it.**
+- Scored by iterations alone (round 1), every run "improved" a lot (test 2.71 → 0.73–1.96),
+  but by building dense multilevel coarse spaces whose iterations cost 15× to 24,000× the
+  starting program's. Every best program was slower than the tuned starting program in
+  wall-clock time (1.7–190×).
+- Scored by iterations × cost per iteration (round 2), the search moved the work into
+  `prepare` instead (factorisations computed once per problem, not counted): e.g. 0.13× the
+  starting program's counted work at 2× its wall-clock time.
+- Counting prepare + setup + iterations × (1 + cost), measured in matrix–vector products,
+  closes both. Rescored this way, all 9 round-1 programs are worse than the starting
+  program (3.58–5.98 vs 3.28), as are 2 of the 9 round-2 programs.
+- Point for the paper: an LLM search over program structure needs a cost model of the
+  whole solve; iteration counts are the usual metric for preconditioners and are not safe
+  here.
+
+**Finding 2: under the full score, every run finds a real improvement; `ours` is ahead but
+not significantly.** Precond, 5 repeats (round 3), test work score (tuned start ≈ 3.28):
+
+| Mode | Mean best (SD) | Ranks of 15 |
+|---|---|---|
+| `ours` | 2.70 (0.15) | 2, 4, 6, 8, 10 |
+| `llm_only` | 2.78 (0.22) | 3, 5, 7, 13, 15 |
+| `score_only` | 2.80 (0.25) | 1, 9, 11, 12, 14 |
+
+- All 15 best programs do less work than the tuned starting program (1.7–8×), and their
+  iterations grow far less with contrast: median iterations from contrast 10⁰ to 10⁸ go
+  from 13–116 to 16–359 (at most 4×), against 148 → 9,623 for the tuned starting program.
+- `ours` has the best mean, the smallest spread, and the best validation score after 5,
+  10, 15 and 20 calls; the gap (≈0.1, about 1.2× less work) is not significant
+  (p = 0.44 vs `score_only`, 0.49 vs `llm_only`).
+- Solver frame (3 repeats): small gains for all modes (best run 2.6× less work), many
+  best programs fail to generalise from validation to test, and no mode difference
+  (p = 0.50–0.80). Without a Krylov method around it, the solver frame is much harder.
+
+**Finding 3: the LLM acts on the gradient report.** `score_only` computes the same report
+but does not show it, so it is a natural control. Round 3 (precond):
+- a parameter stuck at a bound gets its bound widened 62% (8/13) vs 3% (1/31);
+- a parameter with no effect is removed 92% (11/12) vs 50% (8/16) (normal turnover of
+  unflagged parameters: 33% vs 38%);
+- 28% of `ours` replies cite the report vs 4%.
+In earlier rounds (other scores) Kimi already pruned no-effect parameters (pooled 78% vs
+40%) but did not widen stuck bounds (18% vs 13%).
+
+**Interpretation to discuss.** The report reliably changes what the LLM does, but on this
+problem that turns into at most a small gain in what it finds. Possible reasons: the tuned θ
+alone (in `score_only`) already carries much of the information; most of the gain comes
+from structural changes the report says nothing about; or a stronger model would use the
+report better (steps 11–13 test this).
+
+**Practical notes.** Enzyme cannot differentiate LAPACK factorisations (`inv`, `lu`,
+`eigen`), so programs get an optional `prepare(P)` that runs outside AD; Kimi without
+thinking drafts many versions of a program in one reply unless told not to; one BLAS
+thread is needed for a stable cost measurement. Cost: about $0.60 per precond run and
+$1.20 per solver run with Kimi (20 calls).
+
+**Still open.** Baselines (AMG-PCG, symmetric Gauss–Seidel-PCG) in the same work units
+(step 14), so the best programs can be compared with the state of the art; the stronger
+model (steps 11–13).
+
 ## Run log
 
 One row per finished run. Scores are mean log10 iterations (lower is better). Cost: Kimi at
@@ -362,6 +483,21 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 | pilot4-channels64-precond-ours | 2 | Alaina | 5 | 2 (timeout > 900 s; Cholesky of a non-SPD coarse matrix) | 2.559 → 1.829 | 2.714 → 2.031 | 13.0k / 36.3k | ~$0.16 | all programs: Cholesky coarse solve in `prepare` |
 | pilot4-channels64-solver-ours | 3 | Alaina | 5 | 2 (mutating a NamedTuple; Cholesky of a non-SPD coarse matrix) | 3.397 → 2.470 | 3.452 → 2.562 | 14.0k / 94.9k | ~$0.39 | two replies hit the 32k output cap |
 | pilot5-channels64-precond-ours | 5 (work score check) | Alaina | 5 | 2 (a bug caught at the cost check; one timeout > 900 s) | 3.143 → 2.710 | 3.296 → 2.783 (iterations only 2.714 → 1.518) | 18.8k / 65.6k | ~$0.28 | first run with the work score; best costs 18.4 matvecs per iteration |
+| channels64-precond-llm_only-r1 | 5 (round 3, full score) | Alaina | 20 | 5 (1 reading the reply, 1 prepare, 3 cost check) | 3.448 → 2.768 | 3.528 → 2.756 | 60.0k / 157.7k | $0.69 | best from iteration 8; prepare+setup 96, 5.8 per iteration |
+| channels64-precond-llm_only-r2 | 5 (round 3, full score) | Alaina | 20 | 9 (8 cost check, 1 prepare) | 3.447 → 2.860 | 3.513 → 2.920 | 81.1k / 97.6k | $0.47 | best from iteration 3; prepare+setup 121, 3.9 per iteration |
+| channels64-precond-llm_only-r3 | 5 (round 3, full score) | Alaina | 20 | 7 (3 prepare, 3 cost check, 1 reading the reply) | 3.441 → 2.588 | 3.523 → 2.619 | 71.4k / 229.1k | $0.98 | best from iteration 14; prepare+setup 45, 15.9 per iteration |
+| channels64-precond-llm_only-r4 | 5 (round 3, full score) | Alaina | 20 | 3 (1 prepare, 2 cost check) | 3.458 → 3.046 | 3.530 → 3.077 | 52.8k / 94.6k | $0.43 | best from iteration 9; prepare+setup 33, 5.8 per iteration |
+| channels64-precond-llm_only-r5 | 5 (round 3, full score) | Alaina | 20 | 6 (5 cost check, 1 prepare) | 3.423 → 2.580 | 3.550 → 2.523 | 61.7k / 101.7k | $0.47 | best from iteration 17; prepare+setup 35, 17.0 per iteration |
+| channels64-precond-ours-r1 | 5 (round 3, full score) | Alaina | 20 | 6 (1 loading the code, 1 cost check, 2 prepare, 1 reading the reply, 1 running) | 3.140 → 2.841 | 3.291 → 2.843 | 55.0k / 294.4k | $1.23 | best from iteration 20; prepare+setup 341, 5.9 per iteration |
+| channels64-precond-ours-r2 | 5 (round 3, full score) | Alaina | 20 | 6 (3 cost check, 2 prepare, 1 reading the reply) | 3.135 → 2.422 | 3.284 → 2.491 | 59.7k / 331.9k | $1.38 | best from iteration 5; prepare+setup 23, 9.3 per iteration |
+| channels64-precond-ours-r3 | 5 (round 3, full score) | Alaina | 20 | 6 (5 prepare, 1 cost check) | 3.121 → 2.410 | 3.285 → 2.587 | 76.6k / 281.0k | $1.20 | best from iteration 14; prepare+setup 63, 6.4 per iteration |
+| channels64-precond-ours-r4 | 5 (round 3, full score) | Alaina | 20 | 5 (3 cost check, 1 loading the code, 1 prepare) | 3.131 → 2.530 | 3.285 → 2.819 | 62.8k / 124.1k | $0.56 | best from iteration 7; prepare+setup 100, 8.2 per iteration |
+| channels64-precond-ours-r5 | 5 (round 3, full score) | Alaina | 20 | 6 (5 cost check, 1 prepare) | 3.122 → 2.618 | 3.268 → 2.750 | 65.6k / 172.5k | $0.75 | best from iteration 8; prepare+setup 57, 13.1 per iteration |
+| channels64-precond-score_only-r1 | 5 (round 3, full score) | Alaina | 20 | 6 (4 cost check, 2 prepare) | 3.121 → 2.323 | 3.296 → 2.389 | 54.1k / 278.0k | $1.16 | best from iteration 11; prepare+setup 36, 5.5 per iteration |
+| channels64-precond-score_only-r2 | 5 (round 3, full score) | Alaina | 20 | 3 (1 reading the reply, 1 loading the code, 1 cost check) | 3.136 → 2.541 | 3.276 → 2.844 | 69.8k / 236.8k | $1.01 | best from iteration 13; prepare+setup 71, 15.2 per iteration |
+| channels64-precond-score_only-r3 | 5 (round 3, full score) | Alaina | 20 | 5 (2 cost check, 1 running, 2 prepare) | 3.129 → 2.835 | 3.272 → 2.859 | 120.3k / 220.1k | $0.99 | best from iteration 6; prepare+setup 35, 25.7 per iteration |
+| channels64-precond-score_only-r4 | 5 (round 3, full score) | Alaina | 20 | 8 (6 cost check, 1 prepare, 1 loading the code) | 3.114 → 2.996 | 3.296 → 3.064 | 61.5k / 133.0k | $0.59 | best from iteration 4; prepare+setup 509, 9.4 per iteration |
+| channels64-precond-score_only-r5 | 5 (round 3, full score) | Alaina | 20 | 3 (1 prepare, 1 cost check, 1 reading the reply) | 3.116 → 2.661 | 3.292 → 2.841 | 73.2k / 231.9k | $1.00 | best from iteration 9; prepare+setup 34, 19.9 per iteration |
 | channels64-solver-llm_only-r1 | 7 | Alaina | 20 | 10 (4 prepare, 6 cost check) | 3.526 → 3.504 | 3.559 → 3.630 | 40.2k / 294.8k | $1.22 | best from iteration 14; prepare 1026 + 4.4 per iteration; 79 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
 | channels64-solver-llm_only-r2 | 7 | Alaina | 20 | 3 (3 cost check) | 3.519 → 3.247 | 3.556 → 3.216 | 63.9k / 131.6k | $0.59 | best from iteration 6; prepare 968 + 9.4 per iteration; 13 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
 | channels64-solver-llm_only-r3 | 7 | Alaina | 20 | 12 (5 prepare, 6 cost check, 1 reading the reply) | 3.516 → 3.508 | 3.555 → 3.567 | 59.6k / 315.8k | $1.32 | best from iteration 6; prepare 2 + 1.4 per iteration; 144 of 144 test problems not converged (run as `channels64-llm_only-ours-r*`, renamed) |
@@ -399,6 +535,7 @@ the folder it came from.
 |---|---|---|---|---|
 | 0 | | Artemis | Enzyme's gradients through all solver iterations match finite differences | `julia/idea2/check_harness.jl` |
 | 0 | | Artemis | Tuning the Jacobi-polynomial seed alone lowers its median iterations at contrast 10⁴ from 480 to 371 | |
+| 5 (round 3) | 2026-11-27 | Alaina | Precond, full score, 5 repeats (tuned seed ≈ 3.28 on test; untuned 3.53). Mean best test score: `ours` 2.70 (SD 0.15), `llm_only` 2.78 (0.22), `score_only` 2.80 (0.25); ranks `ours` 2, 4, 6, 8, 10, `score_only` 1, 9, 11, 12, 14, `llm_only` 3, 5, 7, 13, 15. `ours` is ahead by about 0.08–0.10 (≈1.2× less work) and leads on validation after every 5 calls, but permutation tests give p = 0.44 (vs `score_only`) and 0.49 (vs `llm_only`); at this spread a 0.1 difference needs roughly 60 runs per mode to confirm. Use of the report is now clear: a parameter stuck at a bound gets its bound widened in 62% of cases (8/13) vs 3% (1/31) in `score_only`; a no-effect parameter is dropped 92% (11/12) vs 50% (8/16); 28% of replies cite the report vs 4%. Every best program does less work than the tuned seed (1.7–8×). $12.91 for 15 runs. | `results/idea2/channels64-precond-*`, `results/idea2/summary-precond-round3/` |
 | 6 | 2026-11-22 | Alaina | Use of the gradient report, pooled over all 27 `channels` runs of Phase 1a–b (`summarize.py`): a parameter the report flags as having no effect is gone from the next program 78% of the time in `ours` (78/100) vs 40% in `score_only` (68/172), which computes the same report but does not show it; unflagged parameters disappear 33% / 38% of the time. A parameter flagged as stuck at a bound gets that bound widened 18% (6/34) vs 13% (7/52), the same as the control rate for unflagged parameters (13% / 12%). 22% of `ours` replies cite the report's terms (37/171) vs 1% (2/176). So Kimi reads the report and prunes parameters it calls useless, but does not widen stuck bounds, and the pruning has not shown up as better programs. Most no-effect cases come from round 1 (70 of 100). | `results/idea2/summary-*/summary.md` |
 | 7 | 2026-11-22 | Alaina | Solver frame, full work score (seed ≈ 3.53 on test). Best test scores: `score_only` 3.30 / 3.54 / 3.22 (mean 3.35), `ours` 3.44 / 3.65 / 3.11 (3.40), `llm_only` 3.63 / 3.22 / 3.57 (3.47). Gains are small (best run `ours`-r3, 2.6× less work than the seed), 4 of 9 best programs do worse than the seed on test despite better validation scores, and every best program stalls at the highest contrast (median ≈ 540 iterations, extrapolated past the 500 cap). No mode difference: ranks `ours` 1, 5, 9; `score_only` 3, 4, 6; `llm_only` 2, 7, 8. Output tokens were high (200–316k per run). | `results/idea2/channels64-solver-*` |
 | 5 (rescored) | 2026-11-21 | Alaina | All 18 Phase 1a runs rescored on the test split with prepare + setup counted as work (`rescore.py`, `test_rescored.json`; seed ≈ 3.28, untuned 3.53). Round 1 (iteration score): every best program is now worse than the seed (3.58–5.98; prepare up to 944,000 matvecs). Round 2 (work score without prepare): `llm_only` 2.70 / 2.84 / 2.56 (mean 2.70), `ours` 3.30 / 2.54 / 2.90 (2.91), `score_only` 3.61 / 2.68 / 2.92 (3.07); `ours`-r1 and `score_only`-r1 are worse than the seed because their gains came from heavy prepare. The round-2 lead of `ours` does not survive full cost accounting, and no mode difference is clear; Phase 1a has no clean comparison until it runs under the full score. | `test_rescored.json` in `results/idea2/work-score-no-prepare/` and `iteration-score/` |
