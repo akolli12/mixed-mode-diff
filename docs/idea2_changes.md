@@ -325,3 +325,33 @@ existing run, with its gradient report), then that program evaluated in Julia. P
 tokens and cost, and saves each reply in `results/idea2/model-tests/`.
 
 **`python/idea2/summarize.py`**: costs use each run's own model price (`cost_of`).
+
+---
+
+# Round 5 (2026-11-30): optional exploration rule
+
+**Why.** In step 13 Sonnet mostly refines one design (two-level aggregation) from its second
+call on, and the gradient report almost never flags a parameter (stuck at a bound or no
+effect), so it has little to say. A prompt that asks for different ideas when progress
+stalls may give the report more to work with.
+
+**What.** `search.py --explore` turns on three things (all in `python/idea2/prompts.py`); off
+by default, and without the flag both prompts are byte-for-byte the same as before (checked
+for every mode and frame), so earlier runs keep their meaning. `config.json` records `explore`.
+- `EXPLORE_RULE` (system prompt, every mode): when recent attempts improved the score little,
+  try a substantially different idea instead of another small change, and expose the new
+  design's continuous choices as θ with honest ranges.
+- `BLEND_RULE` (system prompt, every mode): where unsure between two components, include both
+  and blend them with a tunable weight α ∈ [0, 1] (or per level / per region weights), so that
+  tuning makes the structural choice and a weight ending at 0 or 1 says which to keep (the idea
+  behind differentiable architecture search). Both components count towards the cost.
+- A note in the gradient report (`ours` only) when tuning has converged (`_tuning_converged`:
+  the training loss moved < 0.02 and no value moved > 2% of its range): "the numbers are
+  already near their best for this design; further gains must come from changing the
+  structure". It would have fired on 30 of the 56 reports in the step-13 Sonnet `ours` runs so far
+  (Sonnet copies the tuned values back into THETA0), against 16 of 76 in Kimi's round 3.
+
+Considered but not done yet: reporting *where* the solver struggles (error by region:
+channels vs background, and Enzyme's sensitivity of the loss to the coefficient field) and
+search changes (several variants per call, or editing a non-best parent). The first is more
+work and is not a gradient with respect to θ; the second changes the search for every mode.

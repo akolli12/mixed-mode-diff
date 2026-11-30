@@ -197,6 +197,8 @@ def main():
     ap.add_argument("--levels", default="every_other", help='"every_other", "all", or comma-separated levels')
     ap.add_argument("--timeout", type=float, default=900, help="seconds allowed per evaluation")
     ap.add_argument("--seed-only", action="store_true", help="evaluate the starting program and stop")
+    ap.add_argument("--explore", action="store_true",
+                    help="exploration rules in the prompt (all modes) and a note in the gradient report when tuning has converged (ours)")
     ap.add_argument("--seed", help="starting program, a file in julia/idea2/seeds/ (default: the frame's simple seed)")
     args = ap.parse_args()
 
@@ -238,8 +240,8 @@ def main():
     history, last_failure = [], None
     for it in range(1, 0 if args.seed_only else args.iterations + 1):
         t0 = time.time()
-        sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels)
-        user_p = user_prompt(args.mode, best, levels, last_failure, history)
+        sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels, explore=args.explore)
+        user_p = user_prompt(args.mode, best, levels, last_failure, history, explore=args.explore)
         try:
             reply = ask(coder, user_p, sys_p)
         except Exception as err:          # API failure or empty answer: counts as a used call

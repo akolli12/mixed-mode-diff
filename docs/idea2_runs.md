@@ -22,13 +22,20 @@ Sonnet 5.5 pilot, then Phase 2 runs from the AMG seed at N = 128.
 
 ## Update (2026-11-30, Alaina)
 
-Model for the stronger-model runs: **Claude Sonnet 5.5** (decision 4). Its 5-call pilot
-(step 12) reached test 2.383 (tuned seed 3.275), level with the best of Kimi's 15 round-3
-runs (2.389) after 20 calls, at ~$0.12 for 5 calls and ~45 s per iteration; no sign of
-gaming (wall-clock 0.14× the seed's, work 0.13×). Next: step 13, Sonnet in all 3 modes × 5
-repeats on `channels` + `precond`, the same setup as Kimi's round 3, to see whether a stronger
-model makes the gradient report pay off. The two Prime Intellect engines written on the same
-day are merged in `llm.py` (both `@effort` and `:effort` work).
+- **Model:** Claude Sonnet 5.5 for the stronger-model runs (decision 4). The two Prime
+  Intellect engines written the same day are merged in `llm.py` (both `@effort` and `:effort`).
+- **Step 12 (pilot) and step 13 (Sonnet, 3 modes × 5 repeats) are done.** Sonnet does about
+  1.9× less work than Kimi in every mode, all 15 runs beat the tuned seed 5–16×, and 14 of 15
+  score below AMG-PCG on Artemis's N = 64 table; but the three modes are identical
+  (means 2.42–2.44, p ≥ 0.63), because every run settles on the same design within ~5 calls
+  and the gradient report then has little to say. Details: Results log, step 13.
+- **Next: step 13b, an exploratory prompt** (`search.py --explore`), to test whether asking
+  Sonnet for different designs and blend weights gives the report something to work with.
+  Plan, hypotheses and commands under "Step 13b" below.
+- **For Artemis:** Sonnet's 15 best programs (`results/idea2/channels64-precond-*-sonnet-r*/`)
+  can be scored at N = 128 against AMG with `score_baselines.jl`; that decides whether
+  "competitive with AMG" survives a larger grid (Kimi's winners mostly did not). `--explore` is off by
+  default, so it does not change anything else.
 
 ## Where things stood (2026-11-29)
 
@@ -168,7 +175,8 @@ Julia process), CPU permitting.
 | 10 | Ablation of the report's parts (Kimi) | R + C | 5 | Alaina | 9–12 | 180–240 | ~4–6 h | ~$5 | to do |
 | 11 | Engine for the stronger model in `python/idea1/llm.py` | C | – | Artemis and Alaina (both with Claude) | – | 0 | 1–2 h | free | done (2026-11-30): `--model prime:<model id>@<effort>` (Artemis, see `idea2_phase2.md`); merged with Alaina's version, so `prime:<model id>:<effort>` also works, Prime models wait up to 900 s for the next chunk, and `PRICES`/`cost_of` give costs per model; `python/idea2/test_model.py` tries a model on one search step |
 | 12 | Stronger-model pilot (Claude Sonnet 5.5, chosen 2026-11-30; see decision 4) | R | 11 | Alaina | 1 | 5 | ~15–30 min | ~$0.20 | done (2026-11-30): see the run log |
-| 13 | Phase 1a with Sonnet 5.5: `channels`, `precond`, 3 modes × 5 repeats | R | 8, 12 | Alaina | 15 | 300 | a few hours | ~$8–15 | to do |
+| 13 | Phase 1a with Sonnet 5.5: `channels`, `precond`, 3 modes × 5 repeats | R | 8, 12 | Alaina | 15 | 300 | ~1.5 h (3 terminals) | $3.08 | done (2026-11-30), see the results log |
+| 13b | Sonnet 5.5 with `--explore`: pilot (5 calls, `ours`), then 3 modes × 5 repeats on `channels` + `precond` | R | 13 | Alaina | 1 + 15 | 5 + 300 | a few hours | ~$10 | to do (after step 13) |
 | 14 | Work counting in the harness and baselines | C | 4 | Artemis | – | 0 | – | free | harness done early (2026-11-18, after step 5); baselines done for `channels` N = 64 (2026-11-30) |
 | 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | AMG done (`seeds/precond_sa_amg.jl`, multilevel, `search.py --seed`; use `--m 10`); SGS skipped (AMG is the target) |
 | 16 | Phase 2 runs with the stronger model | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | to do |
@@ -336,16 +344,83 @@ option, and make `get_engine` pick it by model name (e.g. a `prime:` prefix). Re
 streaming and retry code as `KimiEngine`, and record tokens the same way so costs can be
 computed. Test it with a single call before step 12.
 
-### Step 12. Astra pilot
+### Step 12. Stronger-model pilot (done)
 
-Two 5-call runs on `channels` + `precond` in `ours` mode, one at low and one at medium
-reasoning, with the step 11 model name. Record cost per call (from the Prime Intellect
-billing page or the token counts) and seconds per call, and update the budget tables above.
+Model chosen in decision 4 (Claude Sonnet 5.5, after a one-call test of it and Gemini 4
+Carbon with `python/idea2/test_model.py`). One 5-call run on `channels` + `precond` in `ours`:
+`pilot-sonnet-channels64-precond-ours` (run log).
 
-### Step 13. Phase 1a with Astra
+### Step 13. Phase 1a with Sonnet 5.5 (done)
 
-Step 5's loop with the Astra model at low reasoning, names ending `-astra-r$r`. Tells us
-whether the gradient report helps more with a stronger model.
+Step 5's round-3 setup with `--model prime:anthropic/claude-sonnet-5.5:medium`, names ending
+`-sonnet-r$r`, three terminals (one per mode), ~1.5 h and $3.08 in total. Summary:
+`results/idea2/summary-precond-sonnet/summary.md`; results in the Results log.
+
+### Step 13b. Exploratory prompt with Sonnet 5.5 (next)
+
+**Why.** In step 13 all three modes reached ≈ 2.38 on validation within 5 calls and then
+barely moved, and almost every best program is the same design (two-level, 4 × 4
+aggregation, exact coarse solve). Once every mode has that design there is little left for
+feedback to change. The gradient report also had little to say: tuning had already
+converged in about half of the `ours` reports (Sonnet copies the tuned values back into
+THETA0), and parameters were rarely flagged. When the report did flag a parameter stuck at
+a bound, Sonnet widened it every time (15/15), so it reads the report when there is
+something to read.
+
+**What `--explore` changes** (details in `docs/idea2_changes.md`, round 5; off by default):
+1. An exploration rule in the system prompt (every mode): when recent attempts improved the
+   score little, try a substantially different idea instead of another small change, and
+   expose the new design's continuous choices as θ with honest ranges.
+2. A blend rule in the system prompt (every mode): where unsure between two components,
+   include both, z = α·A + (1 − α)·B with α ∈ [0, 1] in θ (or per-level / per-region
+   weights), so that tuning makes the structural choice and a weight ending at 0 or 1 says
+   which component to keep. This is the idea behind differentiable architecture search,
+   and it fits Part B's "structure from the LLM, numbers from derivatives".
+3. A note in the gradient report (`ours` only) when tuning has converged: "the numbers are
+   already near their best for this design; further gains must come from changing the
+   structure".
+
+**Hypotheses.** (a) Programs become more varied and expose more uncertain parameters, so the
+report flags more (more parameters stuck at bounds, blend weights at 0 or 1, "converged"
+notes). (b) If the report is what helps, `ours` should then separate from `score_only` and
+`llm_only`, which it did not in step 13. (c) The average score may drop a little, since
+calls spent exploring are not spent refining.
+
+**What to compare** (with `summarize.py`, against step 13): mean best test score per mode
+and the permutation tests; the report-usage table (how often flags appear and are acted on);
+how many distinct designs the runs end on; the search-efficiency curve (does exploring delay
+or extend progress?).
+
+**Limitation.** The three changes come as one package, so a positive result says the package
+helps, not which part. The code keeps them separate (`EXPLORE_RULE`, `BLEND_RULE`,
+`_tuning_converged` in `prompts.py`), so an ablation is easy if the result is worth it.
+
+**Not done (yet).** Reporting where the solver struggles (error by region and contrast; not a
+gradient with respect to θ, and Enzyme's sensitivity to the coefficient field would miss
+`prepare`), and changing the search (several variants per call, or editing a non-best
+program; this changes the search for every mode and the number of programs per call).
+
+**Commands.** Pilot first (~$0.05), and check that Sonnet tries new designs and that the
+report flags parameters:
+```
+python/.venv/bin/python python/idea2/search.py --family channels --N 64 \
+    --frame precond --mode ours --model prime:anthropic/claude-sonnet-5.5:medium \
+    --iterations 5 --explore --name pilot-sonnet-explore-channels64-precond-ours
+```
+Then three terminals, one per mode (`ours` shown; swap in `score_only` and `llm_only` in both
+`--mode` and `--name`), ~1.5–3 h and ~$3–5:
+```
+for r in 1 2 3 4 5; do
+  caffeinate -i python/.venv/bin/python python/idea2/search.py --family channels --N 64 \
+      --frame precond --mode ours --model prime:anthropic/claude-sonnet-5.5:medium \
+      --iterations 20 --explore --name channels64-precond-ours-sonnet-explore-r$r
+done
+```
+Summary afterwards:
+```
+python/.venv/bin/python python/idea2/summarize.py results/idea2/channels64-precond-*-sonnet-explore-r* \
+    --out results/idea2/summary-precond-sonnet-explore
+```
 
 ### Steps 14–16. Phase 2
 
@@ -482,7 +557,18 @@ In earlier rounds (other scores) Kimi already pruned no-effect parameters (poole
 problem that turns into at most a small gain in what it finds. Possible reasons: the tuned θ
 alone (in `score_only`) already carries much of the information; most of the gain comes
 from structural changes the report says nothing about; or a stronger model would use the
-report better (steps 11–13 test this).
+report better (steps 11–13 tested this: Sonnet acts on every flag, but the flags are rare;
+see finding 4).
+
+**Finding 4: a stronger model finds much better programs, but the modes still do not
+differ.** Claude Sonnet 5.5 in the same setup (step 13): mean best test score 2.42–2.44 in
+every mode (Kimi 2.70–2.80), about 1.9× less work; all 15 runs beat the tuned seed 5–16×,
+with real time matching the work score (0.07–0.18× the seed's time); 14 of 15 score below
+AMG-PCG on Artemis's N = 64 table (2.565; on par once AMG is counted by operations). The
+modes are identical (p ≥ 0.63): every run settles on the same design within ~5 calls. When
+the report flags a parameter stuck at a bound, Sonnet widens it every time (15/15), but it
+rarely flags anything, and tuning has often already converged. Step 13b tests whether asking
+for exploration gives the report more to do.
 
 **Practical notes.** Enzyme cannot differentiate LAPACK factorisations (`inv`, `lu`,
 `eigen`), so programs get an optional `prepare(P)` that runs outside AD; Kimi without
@@ -490,9 +576,10 @@ thinking drafts many versions of a program in one reply unless told not to; one 
 thread is needed for a stable cost measurement. Cost: about $0.60 per precond run and
 $1.20 per solver run with Kimi (20 calls).
 
-**Still open.** Baselines (AMG-PCG, symmetric Gauss–Seidel-PCG) in the same work units
-(step 14), so the best programs can be compared with the state of the art; the stronger
-model (steps 11–13).
+**Still open.** The exploratory prompt (step 13b); Sonnet's best programs at N = 128 against
+AMG (Artemis's `score_baselines.jl`); baselines for the other families. Done since this
+draft was first written: baselines in work units at N = 64 and 128 for `channels` (steps 4
+and 14, Artemis) and the stronger model (steps 11–13).
 
 ## Run log
 
@@ -506,6 +593,21 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 | pilot4-channels64-solver-ours | 3 | Alaina | 5 | 2 (mutating a NamedTuple; Cholesky of a non-SPD coarse matrix) | 3.397 → 2.470 | 3.452 → 2.562 | 14.0k / 94.9k | ~$0.39 | two replies hit the 32k output cap |
 | pilot5-channels64-precond-ours | 5 (work score check) | Alaina | 5 | 2 (a bug caught at the cost check; one timeout > 900 s) | 3.143 → 2.710 | 3.296 → 2.783 (iterations only 2.714 → 1.518) | 18.8k / 65.6k | ~$0.28 | first run with the work score; best costs 18.4 matvecs per iteration |
 | pilot-sonnet-channels64-precond-ours | 12 | Alaina | 5 | 1 (used SparseArrays' `rowvals`) | 3.135 → 2.330 | 3.275 → 2.383 (iterations only 2.714 → 1.544) | 15.5k / 8.9k | ~$0.12 | Claude Sonnet 5.5 (medium); ~45 s per iteration; all programs are two-level aggregation with an exact coarse solve, 4.8–6.0 matvecs per iteration, prepare 23–88; wall-clock 0.14× the seed's, matching its work (0.13×); no parameter was flagged by the report, so its use could not be tested |
+| channels64-precond-llm_only-sonnet-r1 | 13 | Alaina | 20 | 1 (1 prepare) | 3.464 → 2.267 | 3.557 → 2.353 | 57.5k / 35.1k | $0.47 | Sonnet 5.5; best from iteration 19; prepare+setup 24, 3.5 per iteration; wall-clock 0.08× the seed's |
+| channels64-precond-llm_only-sonnet-r2 | 13 | Alaina | 20 | 0 (none) | 3.452 → 2.330 | 3.545 → 2.451 | 60.6k / 35.2k | $0.47 | Sonnet 5.5; best from iteration 9; prepare+setup 67, 5.9 per iteration; wall-clock 0.07× the seed's |
+| channels64-precond-llm_only-sonnet-r3 | 13 | Alaina | 20 | 0 (none) | 3.454 → 2.365 | 3.533 → 2.406 | 57.1k / 32.6k | $0.44 | Sonnet 5.5; best from iteration 19; prepare+setup 33, 6.2 per iteration; wall-clock 0.08× the seed's |
+| channels64-precond-llm_only-sonnet-r4 | 13 | Alaina | 20 | 0 (none) | 3.458 → 2.347 | 3.533 → 2.378 | 60.5k / 37.5k | $0.50 | Sonnet 5.5; best from iteration 17; prepare+setup 23, 6.1 per iteration; wall-clock 0.08× the seed's |
+| channels64-precond-llm_only-sonnet-r5 | 13 | Alaina | 20 | 0 (none) | 3.449 → 2.488 | 3.550 → 2.532 | 70.8k / 58.9k | $0.73 | Sonnet 5.5; best from iteration 8; prepare+setup 78, 5.8 per iteration; wall-clock 0.10× the seed's |
+| channels64-precond-ours-sonnet-r1 | 13 | Alaina | 20 | 2 (1 prepare, 1 cost check) | 3.132 → 2.370 | 3.298 → 2.384 | 62.2k / 30.4k | $0.43 | Sonnet 5.5; best from iteration 14; prepare+setup 31, 4.9 per iteration; wall-clock 0.15× the seed's |
+| channels64-precond-ours-sonnet-r2 | 13 | Alaina | 20 | 0 (none) | 3.132 → 2.336 | 3.289 → 2.410 | 66.3k / 33.3k | $0.47 | Sonnet 5.5; best from iteration 9; prepare+setup 22, 6.0 per iteration; wall-clock 0.14× the seed's |
+| channels64-precond-ours-sonnet-r3 | 13 | Alaina | 20 | 0 (none) | 3.123 → 2.341 | 3.291 → 2.382 | 64.5k / 32.9k | $0.46 | Sonnet 5.5; best from iteration 13; prepare+setup 25, 6.2 per iteration; wall-clock 0.13× the seed's |
+| channels64-precond-ours-sonnet-r4 | 13 | Alaina | 20 | 0 (none) | 3.114 → 2.338 | 3.293 → 2.592 | 71.2k / 35.0k | $0.49 | Sonnet 5.5; best from iteration 5; prepare+setup 35, 7.5 per iteration; wall-clock 0.17× the seed's |
+| channels64-precond-ours-sonnet-r5 | 13 | Alaina | 20 | 0 (none) | 3.132 → 2.358 | 3.288 → 2.414 | 68.6k / 34.7k | $0.48 | Sonnet 5.5; best from iteration 15; prepare+setup 76, 5.2 per iteration; wall-clock 0.15× the seed's |
+| channels64-precond-score_only-sonnet-r1 | 13 | Alaina | 20 | 0 (none) | 3.123 → 2.375 | 3.286 → 2.426 | 62.4k / 34.6k | $0.47 | Sonnet 5.5; best from iteration 13; prepare+setup 83, 5.2 per iteration; wall-clock 0.14× the seed's |
+| channels64-precond-score_only-sonnet-r2 | 13 | Alaina | 20 | 0 (none) | 3.122 → 2.405 | 3.280 → 2.456 | 63.4k / 37.6k | $0.50 | Sonnet 5.5; best from iteration 5; prepare+setup 108, 4.9 per iteration; wall-clock 0.17× the seed's |
+| channels64-precond-score_only-sonnet-r3 | 13 | Alaina | 20 | 0 (none) | 3.123 → 2.328 | 3.284 → 2.381 | 61.6k / 35.1k | $0.47 | Sonnet 5.5; best from iteration 17; prepare+setup 31, 5.9 per iteration; wall-clock 0.14× the seed's |
+| channels64-precond-score_only-sonnet-r4 | 13 | Alaina | 20 | 0 (none) | 3.125 → 2.399 | 3.293 → 2.535 | 58.4k / 33.9k | $0.46 | Sonnet 5.5; best from iteration 17; prepare+setup 16, 4.8 per iteration; wall-clock 0.18× the seed's |
+| channels64-precond-score_only-sonnet-r5 | 13 | Alaina | 20 | 0 (none) | 3.127 → 2.356 | 3.278 → 2.409 | 61.4k / 37.8k | $0.50 | Sonnet 5.5; best from iteration 12; prepare+setup 20, 6.2 per iteration; wall-clock 0.15× the seed's |
 | channels64-precond-llm_only-r1 | 5 (round 3, full score) | Alaina | 20 | 5 (1 reading the reply, 1 prepare, 3 cost check) | 3.448 → 2.768 | 3.528 → 2.756 | 60.0k / 157.7k | $0.69 | best from iteration 8; prepare+setup 96, 5.8 per iteration |
 | channels64-precond-llm_only-r2 | 5 (round 3, full score) | Alaina | 20 | 9 (8 cost check, 1 prepare) | 3.447 → 2.860 | 3.513 → 2.920 | 81.1k / 97.6k | $0.47 | best from iteration 3; prepare+setup 121, 3.9 per iteration |
 | channels64-precond-llm_only-r3 | 5 (round 3, full score) | Alaina | 20 | 7 (3 prepare, 3 cost check, 1 reading the reply) | 3.441 → 2.588 | 3.523 → 2.619 | 71.4k / 229.1k | $0.98 | best from iteration 14; prepare+setup 45, 15.9 per iteration |
@@ -560,6 +662,7 @@ the folder it came from.
 | 0 | | Artemis | Tuning the Jacobi-polynomial seed alone lowers its median iterations at contrast 10⁴ from 480 to 371 | |
 | 15 | 2026-11-30 | Artemis | Strong seed `julia/idea2/seeds/precond_sa_amg.jl`: multilevel smoothed-aggregation AMG in plain Julia within the rules (hierarchy in `prepare`, prolongations as row vectors, dense Cholesky on the coarsest ≤ 100 unknowns; θ = fine SOR weight, coarser-level SOR weight, coarse-correction weight; THETA0 = standard V-cycle with symmetric Gauss–Seidel). Test score (`channels`, untuned): 2.620 at N = 64, 2.690 at N = 128, vs AlgebraicMultigrid.jl 2.598 / 2.679; through `search.py --seed-only` after tuning, 2.560 at N = 64. Use **`--m 10`**: with the default m = 30, AMG reaches round-off within the training iterations (loss ≈ −15), the gradient is noise and the report's check fails (Enzyme −1.8 vs finite differences −126); with m = 10 they agree to 2e-4 and an evaluation takes ~53 s at N = 64. Two bugs found on the way, for anyone writing V-cycles: post-smoothing must repeat the pre-smoothing order (forward, then backward) to keep the preconditioner symmetric, and a 20-step power iteration underestimates ρ(D⁻¹A) at high contrast (Gershgorin bound used instead). `search.py` starts whatever `julia` is first on the PATH; it must be the 1.11 of the Manifest (e.g. `PATH=~/.juliaup/bin:$PATH`). | `julia/idea2/seeds/precond_sa_amg.jl` |
 | 17 (early) | 2026-11-30 | Artemis | The same comparison at N = 128 (programs found at N = 64, unchanged). AMG-PCG Ruge–Stüben 2.623 (14 iterations at 10⁸), smoothed aggregation 2.679; only `score_only`-r1 still beats them (2.527, 1.25× less work than Ruge–Stüben), but its iterations double with the grid (43 → 99 at 10⁸) while AMG's stay flat (12 → 14), so it would lose at N = 256. The other two N = 64 winners fall behind AMG (`ours`-r2 2.737, `ours`-r3 2.780): their dense coarse solves and prepare grow from 24–30 to 175–195 matvecs. With AMG's V-cycle at its operation count, AMG scores ≈ 2.43–2.46, ahead of every program. So the found programs do not beat AMG once the grid grows. | `results/idea2/baselines-work/channels128.*` |
+| 13 | 2026-11-30 | Alaina | Sonnet 5.5, `channels` + `precond`, full score, 5 repeats (same setup as Kimi's round 3; tuned seed ≈ 3.29 on test). Mean best test score: `llm_only` 2.42 (SD 0.07), `ours` 2.44 (0.09), `score_only` 2.44 (0.06); permutation p = 0.63–0.90, so no mode difference. Against Kimi's round 3 (2.70 / 2.80 / 2.78) every mode does about 1.9× less work, all 15 runs beat the tuned seed by 5–16× in work, and real time agrees with the work score (0.07–0.18× the seed's time). Every mode reaches ≈ 2.38 on validation within 5 calls and then barely moves: almost every best program is the same design (two-level, 4 × 4 aggregation, exact coarse solve). The report: a parameter stuck at a bound gets its bound widened 15/15 times (control: 30% / 18% of unflagged parameters get a bound widened in `ours` / `score_only`); 18% of `ours` replies cite it vs 1%; tuning had converged in about half the `ours` reports. Against Artemis's baselines at N = 64 (her machine): 14 of 15 best programs score below AMG-PCG Ruge–Stüben (2.565). Cost $3.08 for 15 runs. | `results/idea2/channels64-precond-*-sonnet-r*`, `results/idea2/summary-precond-sonnet/` |
 | 4, 14 | 2026-11-30 | Artemis | Baselines in work units, through the harness's own `evaluate_iterations` (AMG from AlgebraicMultigrid.jl, V-cycle with symmetric Gauss–Seidel, hierarchy built in `prepare` so its setup counts), with all 15 round-3 best programs and the tuned seed rescored on the same machine. Test score: AMG-PCG Ruge–Stüben 2.565 (12 iterations at 10⁸, 23.0 matvecs per V-cycle, setup 113), smoothed aggregation 2.598 (36 iterations at 10⁸, 15.9, setup 80), SGS-PCG 2.944, Jacobi-PCG 2.978, tuned seed 3.255. 3 of 15 best programs beat both AMGs: `score_only`-r1 2.389 (1.5× less work than Ruge–Stüben), `ours`-r2 2.506, `ours`-r3 2.554 (4 unconverged); `llm_only`-r5 2.584 is between them. The best programs win by cheap iterations (4.6–8.6 matvecs) and small setup (24–31), not by fewer iterations. Caveat: timed, AMG's V-cycle costs about 2× its operation count (7.9 and 12.4 matvecs counted; the hand-written SGS shows the same 2×). Counting AMG's operations instead puts it at ≈ 2.40, level with the best program. So at N = 64: on par with AMG, ahead under the harness's own rule. | `results/idea2/baselines-work/channels64.*` |
 | 5 (round 3) | 2026-11-27 | Alaina | Precond, full score, 5 repeats (tuned seed ≈ 3.28 on test; untuned 3.53). Mean best test score: `ours` 2.70 (SD 0.15), `llm_only` 2.78 (0.22), `score_only` 2.80 (0.25); ranks `ours` 2, 4, 6, 8, 10, `score_only` 1, 9, 11, 12, 14, `llm_only` 3, 5, 7, 13, 15. `ours` is ahead by about 0.08–0.10 (≈1.2× less work) and leads on validation after every 5 calls, but permutation tests give p = 0.44 (vs `score_only`) and 0.49 (vs `llm_only`); at this spread a 0.1 difference needs roughly 60 runs per mode to confirm. Use of the report is now clear: a parameter stuck at a bound gets its bound widened in 62% of cases (8/13) vs 3% (1/31) in `score_only`; a no-effect parameter is dropped 92% (11/12) vs 50% (8/16); 28% of replies cite the report vs 4%. Every best program does less work than the tuned seed (1.7–8×). $12.91 for 15 runs. | `results/idea2/channels64-precond-*`, `results/idea2/summary-precond-round3/` |
 | 6 | 2026-11-22 | Alaina | Use of the gradient report, pooled over all 27 `channels` runs of Phase 1a–b (`summarize.py`): a parameter the report flags as having no effect is gone from the next program 78% of the time in `ours` (78/100) vs 40% in `score_only` (68/172), which computes the same report but does not show it; unflagged parameters disappear 33% / 38% of the time. A parameter flagged as stuck at a bound gets that bound widened 18% (6/34) vs 13% (7/52), the same as the control rate for unflagged parameters (13% / 12%). 22% of `ours` replies cite the report's terms (37/171) vs 1% (2/176). So Kimi reads the report and prunes parameters it calls useless, but does not widen stuck bounds, and the pruning has not shown up as better programs. Most no-effect cases come from round 1 (70 of 100). | `results/idea2/summary-*/summary.md` |

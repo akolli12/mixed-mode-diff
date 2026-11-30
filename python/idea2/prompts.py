@@ -87,10 +87,29 @@ APPLIED = {"precond": "precond!", "solver": "step!"}
 FIRST = {"precond": "setup", "solver": "init"}
 
 
-def system_prompt(mode, frame, family, N, levels):
-    return SYSTEM.format(N=N, family_description=FAMILIES[family], interface=INTERFACES[frame],
+# Added with search.py --explore; off by default. The two rules go into the system prompt of
+# every mode; the note on converged tuning is part of the gradient report, so only `ours` sees it.
+EXPLORE_RULE = ("- Explore: when the last few attempts have improved the score little, try a substantially "
+                "different idea (for example a different coarse space, smoother or overall structure) instead of "
+                "another small change to the current best program. Expose the new design's continuous choices "
+                "(weights, thresholds, scalings) as entries of θ with honest ranges, so that tuning and its "
+                "feedback can show which of them matter.")
+BLEND_RULE = ("- Blend instead of choosing: where you are unsure between two components (for example two smoothers, "
+              "two coarse spaces, or two ways to weight a correction), you may include both and combine them with a "
+              "tunable weight, z = α·A + (1 − α)·B with α in θ and range [0, 1], or use separate weights per level or "
+              "per region. Tuning then makes the choice; a weight that ends at 0 or 1 says which component to keep. "
+              "Both components count towards the cost of each iteration, so remove the unused one afterwards.")
+
+
+def system_prompt(mode, frame, family, N, levels, explore=False):
+    text = SYSTEM.format(N=N, family_description=FAMILIES[family], interface=INTERFACES[frame],
                          tuning_note=TUNING_NOTES[mode], levels=", ".join(f"{lv:g}" for lv in levels),
                          fn=APPLIED[frame], first=FIRST[frame], max_cost=MAX_COST)
+    if explore:
+        marker = "\n\nReply with a short explanation"
+        assert text.count(marker) == 1
+        text = text.replace(marker, "\n" + EXPLORE_RULE + "\n" + BLEND_RULE + marker)
+    return text
 
 
 def _scores_table(val, levels):
@@ -120,7 +139,20 @@ def _tuned_values(ev):
     return "\n".join(rows)
 
 
-def _gradient_report(ev):
+def _tuning_converged(rep, loss_tol=0.02, move_tol=0.02):
+    """Tuning changed the training loss by less than loss_tol and moved no value by more than
+    move_tol of its range: the numbers are already near their best for this design."""
+    start, tuned = rep.get("train_loss_start"), rep.get("train_loss_tuned")
+    if start is None or tuned is None:          # a non-finite loss arrives as None
+        return False
+    try:
+        moved = [abs(p["value"] - p["start"]) / max(p["upper"] - p["lower"], 1e-12) for p in rep["params"]]
+    except (TypeError, KeyError):
+        return False
+    return abs(start - tuned) < loss_tol and max(moved, default=0.0) < move_tol
+
+
+def _gradient_report(ev, explore=False):
     rep = ev["report"]
     lines = [f"Training loss (mean log10 |r|/|b| after a fixed number of iterations on training instances): "
              f"{rep['train_loss_start']:.3f} at your starting values -> {rep['train_loss_tuned']:.3f} after tuning."]
@@ -144,10 +176,14 @@ def _gradient_report(ev):
     if chk and not chk["agrees"]:
         lines.append(f"Warning: the gradient for {chk['param']} disagrees with finite differences "
                      f"({chk['enzyme']:.3g} vs {chk['finite_difference']:.3g}), so the program may not be smooth in θ.")
+    if explore and _tuning_converged(rep):
+        lines.append("Tuning has converged: it changed the training loss by less than 0.02 and moved no value by more "
+                     "than 2% of its range, so the numbers are already near their best for this design. Further gains "
+                     "must come from changing the structure, not the numbers.")
     return "\n".join(lines)
 
 
-def user_prompt(mode, parent, levels, last_failure=None, history=None):
+def user_prompt(mode, parent, levels, last_failure=None, history=None, explore=False):
     """parent: the best program so far (code plus its evaluation)."""
     ev = parent["eval"]
     parts = [f"Current best program (score {ev['val']['score']:.3f} = mean log10 work in matrix-vector products; "
@@ -158,7 +194,7 @@ def user_prompt(mode, parent, levels, last_failure=None, history=None):
     if mode in ("score_only", "ours"):
         parts += ["Values of θ after tuning (a good starting point for THETA0):", _tuned_values(ev)]
     if mode == "ours":
-        parts += ["Gradient report from tuning:", _gradient_report(ev)]
+        parts += ["Gradient report from tuning:", _gradient_report(ev, explore)]
     if history:
         parts.append("Earlier attempts (score, or the stage where it failed): " + "; ".join(history[-8:]))
     if last_failure:
