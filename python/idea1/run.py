@@ -23,6 +23,18 @@ Outputs go to results/idea1/<name>/ (the stage name, for --stage):
     runs.jsonl    finished runs; rerunning the same command skips them
     config.jsonl  one line per launch: the settings used and the git commit they ran on
 
+--step-rule (TextGrad and direct only) changes how a proposal is used; the LLM's direction
+d = θ_new − θ is kept and only its length is decided by loss values (no gradients):
+    none        take the proposal as it is, even if the loss goes up (default; TextGrad)
+    accept      take it only if it lowers the loss, else stay (no extra loss evaluations)
+    backtrack3  try θ + d, then θ + d/2, then θ + d/4; take the first that lowers the loss
+                (up to 2 extra evaluations)
+    search3     evaluate θ + d/2, θ + d and θ + 2d; take the best if it lowers the loss
+                (2 extra evaluations)
+A rejected proposal stays in the history the LLM sees (history feedback), with its loss.
+Each row records the multiplier used (step_alpha) and the loss evaluations so far
+(loss_evals), so runs can be compared at equal numbers of evaluations.
+
 A run that cannot finish (e.g. the API keeps failing) is left out of runs.jsonl and redone
 from the start on the next launch; summarize.py ignores rows from unfinished attempts.
 """
@@ -60,9 +72,47 @@ def append(path: Path, row: dict):
         fh.write(json.dumps(row) + "\n")
 
 
-def run_key(program, model, feedback, repeat, method="textgrad"):
+STEP_RULES = ("none", "accept", "backtrack3", "search3")
+
+
+def run_key(program, model, feedback, repeat, method="textgrad", step_rule="none"):
     key = f"{program}|{model}|{feedback}|{repeat}"
-    return key if method == "textgrad" else f"{key}|{method}"   # TextGrad keys predate --method
+    key = key if method == "textgrad" else f"{key}|{method}"   # TextGrad keys predate --method
+    return key if step_rule == "none" else f"{key}|{step_rule}"
+
+
+def apply_step_rule(rule, oracle, theta, loss, theta_new, loss_new):
+    """The multiplier α to use along d = theta_new - theta (0 = stay), the resulting (θ, loss),
+    and the number of extra loss evaluations it took. loss_new = f(theta_new), already known."""
+    d = [b - a for a, b in zip(theta, theta_new)]
+
+    def at(alpha):
+        return [a + alpha * x for a, x in zip(theta, d)]
+
+    def f(alpha):
+        if alpha == 1.0:
+            return loss_new
+        v = oracle.loss(at(alpha))
+        return v if v is not None and math.isfinite(v) else math.inf
+
+    ok = loss_new is not None and math.isfinite(loss_new)
+    if rule == "accept":
+        return (1.0, theta_new, loss_new, 0) if ok and loss_new < loss else (0.0, theta, loss, 0)
+    if rule == "backtrack3":
+        extra = 0
+        for alpha in (1.0, 0.5, 0.25):
+            v = f(alpha) if alpha != 1.0 else (loss_new if ok else math.inf)
+            extra += alpha != 1.0
+            if v < loss:
+                return alpha, at(alpha) if alpha != 1.0 else theta_new, v, extra
+        return 0.0, theta, loss, extra
+    if rule == "search3":
+        vals = {1.0: loss_new if ok else math.inf, 0.5: f(0.5), 2.0: f(2.0)}
+        alpha = min(vals, key=vals.get)
+        if vals[alpha] < loss:
+            return alpha, at(alpha) if alpha != 1.0 else theta_new, vals[alpha], 2
+        return 0.0, theta, loss, 2
+    raise ValueError(f"unknown step rule {rule!r}")
 
 
 def git_info():
@@ -91,11 +141,15 @@ def run_one(oracle, program, model, feedback, repeat, args, out_dir):
     # TextGrad and direct: earlier (θ, loss) evaluations, shown with history feedback.
     # OPRO: every (θ, loss) evaluated so far, including the starting point.
     past = [(theta, loss)] if method == "opro" else []
+    rule = args.step_rule
+    evals = 0          # loss evaluations used by the optimizer (θ0's loss not counted)
     settings = dict(program=program, model=model, feedback=feedback, repeat=repeat, method=method,
+                    step_rule=rule,
                     family=oracle.meta.get("family"), n=len(oracle.theta0),
                     knobs=json.dumps(oracle.meta.get("knobs"), sort_keys=True),
                     run_id=uuid.uuid4().hex)
-    label = f"[{Path(program).stem} | {method} | {model} | {feedback} | rep {repeat}]"
+    label = f"[{Path(program).stem} | {method} | {model} | {feedback} | rep {repeat}" + \
+            (f" | {rule}]" if rule != "none" else "]")
     for step in range(args.steps):
         rows = []
         for sample in range(args.samples):
@@ -107,6 +161,14 @@ def run_one(oracle, program, model, feedback, repeat, args, out_dir):
                        completion_tokens=engine.completion_tokens - tokens0[1], **proposal)
             if proposal["theta_new"] is not None:
                 row.update(oracle.score(theta, proposal["theta_new"]))
+                evals += 1
+            if rule != "none" and method != "opro" and sample == 0 and proposal["theta_new"] is not None:
+                alpha, new_theta, new_loss, extra = apply_step_rule(
+                    rule, oracle, theta, loss, proposal["theta_new"],
+                    None if row.get("diverged") else row.get("loss_after"))
+                evals += extra
+                row.update(step_alpha=alpha, step_theta=new_theta, step_loss=new_loss)
+            row["loss_evals"] = evals
             append(out_dir / "steps.jsonl", row)
             rows.append(row)
         if method == "opro":
@@ -118,6 +180,22 @@ def run_one(oracle, program, model, feedback, repeat, args, out_dir):
             if best is not None and best["loss_after"] < loss:
                 theta, loss = best["theta_new"], best["loss_after"]
             note = f"{len(usable)}/{len(rows)} usable proposals"
+        elif rule != "none":
+            # The step rule decided the length (see apply_step_rule). A rejected or shortened
+            # proposal is kept in the history with its own loss, so the LLM sees what happened.
+            accepted = rows[0]
+            note = accepted["error"] or ""
+            if accepted["theta_new"] is not None:
+                proposed_loss = math.inf if accepted.get("diverged") else accepted["loss_after"]
+                if accepted["step_alpha"] == 0.0:
+                    past.append((accepted["theta_new"], proposed_loss))
+                    note = "proposal rejected; θ kept"
+                else:
+                    if accepted["step_alpha"] != 1.0:
+                        past.append((accepted["theta_new"], proposed_loss))
+                        note = f"step scaled by {accepted['step_alpha']:g}"
+                    past.append((theta, loss))
+                    theta, loss = accepted["step_theta"], accepted["step_loss"]
         else:
             # Like TextGrad, keep the first proposal even if the loss went up. Exceptions:
             # an unusable answer leaves θ unchanged (a failed step), and so does a θ where the
@@ -132,8 +210,8 @@ def run_one(oracle, program, model, feedback, repeat, args, out_dir):
                 theta, loss = accepted["theta_new"], accepted["loss_after"]
         print(f"{label} step {step + 1}/{args.steps}: loss = {loss:.6g}"
               + (f"  ({note})" if note else ""), flush=True)
-    append(out_dir / "runs.jsonl", dict(settings, key=run_key(program, model, feedback, repeat, method),
-                                         final_loss=loss, llm_calls=engine.calls,
+    append(out_dir / "runs.jsonl", dict(settings, key=run_key(program, model, feedback, repeat, method, rule),
+                                         final_loss=loss, loss_evals=evals, llm_calls=engine.calls,
                                          prompt_tokens=engine.prompt_tokens,
                                          completion_tokens=engine.completion_tokens))
 
@@ -162,6 +240,8 @@ def main():
     ap.add_argument("--samples", type=int, default=1,
                     help="proposals drawn at each state; all are scored; the first is kept "
                          "(OPRO: the best so far is kept)")
+    ap.add_argument("--step-rule", default="none", choices=STEP_RULES,
+                    help="how the proposal's length is decided from loss values (TextGrad and direct); see above")
     ap.add_argument("--limit", type=int, help="only the first N problems (e.g. to time a slow model)")
     ap.add_argument("--mock", action="store_true",
                     help="use the free mock model instead (results go to <name>-mock); tests the pipeline")
@@ -200,7 +280,7 @@ def main():
         """All remaining runs on one problem, in its own Julia process. Returns failures."""
         program_rel = str(Path(program).resolve().relative_to(REPO_ROOT))
         todo = [c for c in itertools.product(args.models, args.feedback, range(args.repeats))
-                if run_key(program_rel, *c, args.method) not in done]
+                if run_key(program_rel, *c, args.method, args.step_rule) not in done]
         if not todo and program_rel in gd_done:
             return 0
         with JuliaOracle(REPO_ROOT / program_rel) as oracle:

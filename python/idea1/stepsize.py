@@ -9,7 +9,8 @@ evaluations each one needs, against the best α on the grid (an 11-evaluation li
     constant      α = β, one rescaling learned on the other families           1
     accept        α = 1 if it lowers the loss, else stay (α = 0)             1
     calibrated    α from the step's size relative to |θ| (learned on the other families:
-                  log2 α ≈ a + b log2(|d| / |θ|)), with the accept safeguard   1
+                  log2 α ≈ a + b log2(|d| / |θ|)); α = 1 where |θ| is ~0      1
+    calibrated+accept   the same, staying put if the calibrated step raises the loss   1
     backtrack-k   α = 1, halved until the loss drops, at most k evaluations    ≤ k
     search-3      best of α ∈ {1/2, 1, 2} (and staying put)                   3
     search-5      best of α ∈ {1/4, 1/2, 1, 2, 4}                              5
@@ -101,6 +102,15 @@ def backtrack(s, k):
     return 0.0
 
 
+def backtrack_from(s, a, k):
+    """Backtracking that starts from a calibrated multiplier instead of 1."""
+    for _ in range(k):
+        if f_at(s, a) < s["f0"]:
+            return a
+        a = snap(a / 2, s["alphas"])
+    return 0.0
+
+
 def search(s, alphas):
     best = min(alphas, key=lambda a: f_at(s, a))
     return best if f_at(s, best) < s["f0"] else 0.0
@@ -118,12 +128,16 @@ def fit_constant(train):
     return max(alphas, key=lambda a: st.mean(gain(s, a) for s in train))
 
 
+REL_MAX = 1e3   # |d|/|θ| above this means θ is ~0 (e.g. a zero starting point): no calibration
+
+
 def fit_calibration(train):
-    """Least squares log2(best α) ≈ a + b log2(|d|/|θ|) over training steps whose best α is positive."""
+    """Least squares log2(best α) ≈ a + b log2(|d|/|θ|) over training steps whose best α is
+    positive and whose |θ| is not ~0 (those would dominate the fit with meaningless ratios)."""
     pts = []
     for s in train:
         best = min(s["alphas"], key=lambda a: f_at(s, a))
-        if best > 0 and f_at(s, best) < s["f0"]:
+        if best > 0 and f_at(s, best) < s["f0"] and s["rel"] < REL_MAX:
             pts.append((math.log2(s["rel"]), math.log2(best)))
     xs, ys = zip(*pts)
     mx, my = st.mean(xs), st.mean(ys)
@@ -148,8 +162,8 @@ def main():
         raise SystemExit("no steps: run julia/idea1/step_grid.jl first")
     families = sorted({s["family"] for s in steps})
     choices = defaultdict(list)        # policy -> [(step, alpha)]
-    evals = {"none": 1, "constant": 1, "accept": 1, "calibrated": 1, "backtrack-3": 3, "search-3": 3,
-             "search-5": 5, "oracle": 11}
+    evals = {"none": 1, "constant": 1, "accept": 1, "calibrated": 1, "calibrated+accept": 1,
+             "backtrack-3": 3, "calibrated+backtrack-3": 3, "search-3": 3, "search-5": 5, "oracle": 11}
     fitted = {}
     for fam in families:
         train = [s for s in steps if s["family"] != fam]
@@ -162,8 +176,11 @@ def main():
             choices["none"].append((s, 1.0))
             choices["constant"].append((s, beta))
             choices["accept"].append((s, accept(s, 1.0)))
-            choices["calibrated"].append((s, accept(s, snap(2 ** (a + b * math.log2(s["rel"])), alphas))))
+            cal = snap(2 ** (a + b * math.log2(s["rel"])), alphas) if s["rel"] < REL_MAX else 1.0
+            choices["calibrated"].append((s, cal))
+            choices["calibrated+accept"].append((s, accept(s, cal)))
             choices["backtrack-3"].append((s, backtrack(s, 3)))
+            choices["calibrated+backtrack-3"].append((s, backtrack_from(s, cal, 3)))
             choices["search-3"].append((s, search(s, [0.5, 1.0, 2.0])))
             choices["search-5"].append((s, search(s, [0.25, 0.5, 1.0, 2.0, 4.0])))
             choices["oracle"].append((s, min(alphas, key=lambda x: f_at(s, x))))

@@ -209,7 +209,7 @@ Julia process), CPU permitting.
 | 16 | Phase 2 runs with the stronger model | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | in progress: Sonnet pilot from the AMG seed done (beats AMG at N = 128); long runs next (Sonnet, AMG seed, N = 128, `ours` + `score_only` × 3, 30 calls, ~$25–30) |
 | 17 | Generalization: best programs at N = 128 (small script) | C + R | 16 | Artemis | – | 0 | ~1 h | free | done for Phase 1 (Kimi and Sonnet) with `score_baselines.jl`; Phase 2 runs are searched at N = 128 directly |
 | 18 | Helmholtz (stretch): GMRES harness, complex arithmetic, training loss | C | 16 | Artemis | TBD | TBD | TBD | TBD | only if time |
-| A1 | Part A: correcting the LLM's step length (Section 7.2 of the midterm) | C + R | – | Alaina | 20 problems | 0–600 | ~2 h | free–$10 | to do |
+| A1 | Part A: correcting the LLM's step length (Section 7.2 of the midterm) | C + R | – | Alaina | 20 problems | 0–600 | ~2 h | free–$10 | done (2026-11-30): offline analysis and trajectory runs ($20.83); next tries (`parabola`, `adaptive` step rules) listed in "Step A1" |
 | A2 | Part A (optional): `blackbox` feedback, history without the code | C + R | – | Artemis | 20 | ~600 | ~1–2 h | ~$10 | optional |
 | A3 | Part A (optional): GPT-6 Astra row in the model table | R | 11 | Artemis | 20 | 300 | ~3 h | ~$45 | optional |
 | F | Final report and presentation | – | everything above | both | – | – | – | – | to do |
@@ -510,6 +510,41 @@ step along its direction, from an exact line search):
   the effect is wrong directions and noisy lengths rather than steps that are too long. A
   single constant shrink cannot fix noise in both directions; per-step corrections can.
 
+**Offline result (2026-11-30, `python/idea1/stepsize.py`, 7,606 TextGrad proposals, 7
+families; gain = loss decrease as a fraction of the best multiple on the grid; learned rows
+fitted leave-one-family-out):**
+
+| Correction | Loss evaluations per step | Mean gain | Median gain | Loss went up |
+|---|---|---|---|---|
+| none (LLM's own step) | 1 | 0.23 | 0.17 | 44% |
+| constant rescaling (learned: β = 0.5 for every held-out family) | 1 | 0.29 | 0.26 | 37% |
+| calibrated from relative step size | 1 | 0.24 | 0.25 | 44% |
+| accept / reject (stay put if the loss goes up) | 1 | 0.41 | 0.17 | 0% |
+| calibrated + accept | 1 | 0.40 | 0.25 | 0% |
+| backtracking (≤ 3) | ≤ 3 | 0.52 | 0.56 | 0% |
+| 3-point line search {½, 1, 2} | 3 | 0.56 | 0.81 | 0% |
+| 5-point line search | 5 | 0.66 | 1.00 | 0% |
+| best multiple on the grid | 11 | 0.74 | 1.00 | 0% |
+
+- **The learned corrections transfer but help little.** Fitted on the other families, the
+  same numbers come out for every held-out family (β = 0.5; calibration slope −0.29 to
+  −0.33: big relative steps should be shortened), so the bias they capture is real and
+  general; but it is small next to the noise. The calibration improves the typical step
+  (median gain 0.17 → 0.25) and not the average (0.23 → 0.24).
+- **What helps is checking the step, which needs only loss values.** Rejecting steps that
+  raise the loss (no extra cost, since the loss of a proposal is computed anyway) takes the
+  mean gain from 0.23 to 0.41 and removes all loss increases; 3 extra evaluations along the
+  LLM's direction reach 0.52–0.56, and 5 reach 0.66, close to the best on the grid (0.74).
+  So the LLM's directions carry most of the value and its lengths are the problem, and the
+  fix is cheap verification rather than a learned mapping.
+- **For the professor's question:** from these paired data, the systematic part of the
+  text-gradient error that can be learned and transferred is small (halve the step; shorten
+  big relative steps); the larger part is step-to-step noise that no feature tried predicts.
+  The corrections that work (accept/reject, backtracking, short line search) use only loss
+  values, so they apply as they are to text tasks with a score.
+- Note: 1,042 proposals start from θ ≈ 0 (zero starting points), where |d|/|θ| is meaningless;
+  the calibration uses α = 1 there.
+
 **Plan (offline first, free).**
 1. `julia --project=julia julia/idea1/step_grid.jl`: evaluates f(θ + α d) for every saved
    proposal on α ∈ {0, 1/64, …, 1, 2, 4, 8} → `results/idea1/stepsize/grid.jsonl`.
@@ -519,9 +554,93 @@ step along its direction, from an exact line search):
    on the grid. Learned corrections are fitted leave-one-family-out (fitted on other problem
    families, applied to a new one), which is the professor's "learn on paired data, apply to
    new tasks" test in its numerical form. Writes `results/idea1/stepsize/summary-textgrad.md`.
-3. If a correction clearly helps one step at a time, apply it inside TextGrad runs (new runs
-   with Kimi on the 20-problem subset, history feedback, ~$5–10) and compare whole
-   trajectories at equal loss evaluations with uncorrected TextGrad and the DFO baselines.
+3. **Stage 3 (set up 2026-11-30):** apply the corrections inside TextGrad runs and compare
+   whole trajectories. `python/idea1/run.py --step-rule {none, accept, backtrack3, search3}`
+   keeps the LLM's direction and decides the length from loss values (accept: no extra
+   evaluations; backtrack3: up to 2 extra; search3: 2 extra); a rejected or shortened
+   proposal stays in the history the LLM sees, and every row records the multiplier used and
+   the loss evaluations so far. Stage `steprules` in `plan.py`: the 20-problem subset,
+   history feedback, Kimi K2.6 without thinking, 20 steps (uncorrected comparison: the first
+   20 steps of `long`). `python/idea1/compare_step_rules.py` scores the runs by the best loss
+   seen, as the normalized gap to f*, at equal loss evaluations and at equal LLM steps,
+   against uncorrected TextGrad and the DFO baselines (→ `results/idea1/stepsize/step-rules.md`).
+   Uncorrected TextGrad on these problems (from `long`): median log10 gap −0.18 / −0.25 / −0.35
+   after 10 / 20 / 30 evaluations, against (1+1)-ES −0.23 / −0.38 / −0.53 and Nelder–Mead
+   −0.01 / −0.12 / −0.25.
+
+   **Result (2026-11-30; 20 problems, one run per rule, 20 LLM steps; $20.83 for the three
+   rules):** median log10 gap (lower is better)
+
+   | Method | 10 evals | 20 evals | 30 evals | 60 evals | 10 LLM steps | 20 LLM steps |
+   |---|---|---|---|---|---|---|
+   | TextGrad, uncorrected (from `long`) | −0.18 | −0.25 | −0.35 | (30 steps: −0.35) | −0.18 | −0.25 |
+   | + accept (no extra evaluations) | −0.13 | −0.31 | – | – | −0.13 | −0.31 |
+   | + backtrack3 (≈ 44 evaluations in 20 steps) | −0.19 | −0.37 | −0.39 | −0.40 | −0.33 | −0.40 |
+   | + search3 (60 evaluations in 20 steps) | −0.12 | −0.17 | −0.27 | −0.45 | −0.27 | −0.45 |
+   | (1+1)-ES | −0.23 | −0.38 | −0.53 | −0.83 | – | – |
+   | Nelder–Mead | −0.01 | −0.12 | −0.25 | −0.53 | – | – |
+
+   - **Per LLM call, every rule helps.** After 20 steps the corrected runs beat uncorrected
+     TextGrad on 12–13 of the 20 problems (accept 13/7, backtrack3 12/8, search3 13/5 with 2
+     ties); search3 leaves about 1.6× less of the gap (median −0.45 vs −0.25, mean paired
+     difference −0.20 log10, sign test p = 0.10). With one run per problem none of this is
+     significant on its own, but the direction agrees with the offline analysis.
+   - **Per loss evaluation, they do not.** At equal evaluations the gains disappear (paired
+     mean differences ≈ 0), because the extra evaluations cost as much as they gain; accept,
+     which needs no extra evaluations, is the exception (13 of 20 better at 20 evaluations,
+     mean −0.10).
+   - **The derivative-free baselines stay ahead at equal evaluations** ((1+1)-ES −0.38 at 20
+     and −0.83 at 60 evaluations, against −0.45 for the best TextGrad variant at 60).
+   - **Smaller than the offline one-step gains.** Accept rejects 67% of proposals, so many
+     steps make no progress; search3 takes the double step in 23% of steps, consistent with
+     Kimi's good directions often being too short.
+   - So the corrections make TextGrad more efficient per LLM call (the expensive part in
+     practice) at no or small extra cost, but do not make it competitive with classical
+     derivative-free methods on these small numerical problems when loss evaluations are
+     what is counted.
+
+   **What this means, and what it does not.** The takeaway is not "halve the step". The
+   paired data show that no rule which ignores the loss can set the length well: the best
+   learned mapping (from |d|/|θ|) explains only ~20% of the variation in the right length
+   (correlation −0.45), text features explain nothing, and the learned rescaling recovers
+   almost nothing (one-step gain 0.23 → 0.29 of a possible 0.74). The rest of the LLM's length
+   error is step-to-step noise, which only measuring the loss along its direction tracks. So
+   the principled answer is to set the length from a measured model of the loss along the
+   LLM's direction. The fixed rules tested above (accept, backtrack3, search3) are crude
+   versions of that; the next tries make it explicit.
+
+4. **Next tries (not yet run):**
+   - **`parabola`: quadratic model along the LLM's direction.** Evaluate f at θ + ½d and
+     θ + d (f(θ) is known), fit a parabola in α, and step to its minimum, keeping the best
+     point seen if the fit is not convex or the vertex is worse (classical line-search
+     interpolation; 2–3 loss evaluations). Offline on the saved proposals (vertex snapped to
+     the grid), it reaches a mean one-step gain of 0.68 with 3 evaluations, against 0.56 for
+     search3 and 0.66 for a 5-point search (best possible 0.74); fitting through θ, θ + d and
+     θ + 2d gives 0.66.
+   - **`adaptive`: success-based step multiplier (1/5 success rule).** Take
+     θ + β_t d_t with β_t increased after a step that lowers the loss and decreased after one
+     that does not, targeting a fixed success rate (as in the (1+1)-ES, which is what beats
+     TextGrad at equal evaluations). No extra evaluations: the LLM supplies directions and the
+     measured success rate sets the length. Needs trajectory runs (β depends on the whole run).
+   - Plan: add both as `--step-rule` options in `python/idea1/run.py`, run the `steprules`
+     stage once each (~$7 and ~1.5 h each, two terminals in parallel, ~$14 in total of the
+     ~$41 Kimi credit left), and compare with `compare_step_rules.py` as above.
+   - **Proposed extension to text tasks (not planned to run):** ask the LLM to also predict
+     the loss after its step and use the ratio of actual to predicted improvement to grow or
+     shrink the allowed step (the trust-region rule), where for text the "step" is the size of
+     the edit. It needs only a score, and it also measures whether the LLM's predictions are
+     calibrated.
+
+   Commands used for stage 3 (free mock test first, then one terminal per rule; ~$6–7 and
+   ~1.5 h each, in parallel):
+   ```
+   python/.venv/bin/python python/idea1/run.py --stage steprules --step-rule backtrack3 --mock --limit 2 --name steprule-test
+   python/.venv/bin/python python/idea1/run.py --stage steprules --step-rule accept --name steprule-accept
+   python/.venv/bin/python python/idea1/run.py --stage steprules --step-rule backtrack3 --name steprule-backtrack3
+   python/.venv/bin/python python/idea1/run.py --stage steprules --step-rule search3 --name steprule-search3
+   python/.venv/bin/python python/idea1/compare_step_rules.py results/idea1/long \
+       results/idea1/steprule-accept results/idea1/steprule-backtrack3 results/idea1/steprule-search3
+   ```
 
 **Toward text problems (professor's broader point).** For text there is no α to rescale, so
 the transferable parts are: (a) accept/reject and backtracking need only loss values, so
@@ -765,6 +884,7 @@ the folder it came from.
 | 15 | 2026-11-30 | Artemis | Strong seed `julia/idea2/seeds/precond_sa_amg.jl`: multilevel smoothed-aggregation AMG in plain Julia within the rules (hierarchy in `prepare`, prolongations as row vectors, dense Cholesky on the coarsest ≤ 100 unknowns; θ = fine SOR weight, coarser-level SOR weight, coarse-correction weight; THETA0 = standard V-cycle with symmetric Gauss–Seidel). Test score (`channels`, untuned): 2.620 at N = 64, 2.690 at N = 128, vs AlgebraicMultigrid.jl 2.598 / 2.679; through `search.py --seed-only` after tuning, 2.560 at N = 64. Use **`--m 10`**: with the default m = 30, AMG reaches round-off within the training iterations (loss ≈ −15), the gradient is noise and the report's check fails (Enzyme −1.8 vs finite differences −126); with m = 10 they agree to 2e-4 and an evaluation takes ~53 s at N = 64. Two bugs found on the way, for anyone writing V-cycles: post-smoothing must repeat the pre-smoothing order (forward, then backward) to keep the preconditioner symmetric, and a 20-step power iteration underestimates ρ(D⁻¹A) at high contrast (Gershgorin bound used instead). `search.py` starts whatever `julia` is first on the PATH; it must be the 1.11 of the Manifest (e.g. `PATH=~/.juliaup/bin:$PATH`). | `julia/idea2/seeds/precond_sa_amg.jl` |
 | 17 (early) | 2026-11-30 | Artemis | The same comparison at N = 128 (programs found at N = 64, unchanged). AMG-PCG Ruge–Stüben 2.623 (14 iterations at 10⁸), smoothed aggregation 2.679; only `score_only`-r1 still beats them (2.527, 1.25× less work than Ruge–Stüben), but its iterations double with the grid (43 → 99 at 10⁸) while AMG's stay flat (12 → 14), so it would lose at N = 256. The other two N = 64 winners fall behind AMG (`ours`-r2 2.737, `ours`-r3 2.780): their dense coarse solves and prepare grow from 24–30 to 175–195 matvecs. With AMG's V-cycle at its operation count, AMG scores ≈ 2.43–2.46, ahead of every program. So the found programs do not beat AMG once the grid grows. | `results/idea2/baselines-work/channels128.*` |
 | 16 (pilot), 17 | 2026-11-30 | Artemis | `channels128` rescored with all 30 Phase 1 best programs (Kimi round 3 + Sonnet step 13) and the Sonnet AMG-seed pilot. **Pilot 2.429: beats AMG-PCG Ruge–Stüben 2.623 and smoothed aggregation 2.677 (≈ 1.55× less work), at every contrast** (iterations 10 / 20 / 27 at 10⁰ / 10⁴ / 10⁸, 11.1 matvecs per iteration, prepare+setup 46; Ruge–Stüben 6 / 13 / 14, 24.9, 108). Sonnet step-13 programs: 3 of 15 below AMG (best `llm_only`-sonnet-r3 2.561), the rest 2.70–3.08 (exact coarse solves, 160–950 matvecs of setup). Kimi's best is still `score_only`-r1 (2.526). Timed costs vary between runs (some Kimi programs moved by up to ~0.1 from the earlier N = 128 table), so differences under ~0.1 are within noise; the pilot's 0.19 margin is not. Caveat: AMG at its operation count ≈ 2.43–2.46, level with the pilot. | `results/idea2/baselines-work/channels128.*`, `results/idea2/pilot-amg-channels128-precond-ours-sonnet` |
+| A1 | 2026-11-30 | Alaina | Step-length corrections for TextGrad (Part A). Offline, on 7,606 saved proposals: learned corrections (fitted on other families) transfer but help little (mean one-step gain 0.23 → 0.24–0.29); checking the step with loss values helps a lot (accept/reject 0.41 at no extra cost, 3-point line search 0.56, 5-point 0.66; best possible 0.74). In 20-step runs on the 20-problem subset: per LLM call, all three rules beat uncorrected TextGrad on 12–13 of 20 problems (search3: median log10 gap −0.45 vs −0.25, p = 0.10); per loss evaluation the gains vanish except for accept, and (1+1)-ES stays ahead (−0.83 at 60 evaluations). | `results/idea1/stepsize/`, `results/idea1/steprule-*` |
 | 13b | 2026-11-30 | Alaina | Sonnet 5.5 with `--explore` (explore and blend rules for every mode, converged-tuning note for `ours`), same setup as step 13. Mean best test score: `llm_only` 2.41 (SD 0.03), `ours` 2.43 (0.03), `score_only` 2.45 (0.09); permutation p = 0.32–0.76, so still no mode difference, and the same level as step 13 (2.42–2.44). The prompt did change behaviour: 81 of 300 programs used blend weights (1 of 300 in step 13), smoothed prolongations appeared in 154 vs 91, and `ours` saw the converged note in 38 of 100 prompts. The report flagged more parameters as having no effect (24, vs 1 in step 13) and Sonnet removed 62% of them (unflagged: 9%); 12% of `ours` replies cite the report vs 3%. `ours` led on validation after every 5 calls (2.34 vs 2.36 and 2.38 after 20) but not on test. Conclusion: on `channels` at N = 64 all modes reach the same level (≈ 2.35–2.45) whatever the feedback; the report changes what the LLM does but not what it finds. Cost $7.92 for 15 runs. | `results/idea2/channels64-precond-*-sonnet-explore-r*`, `results/idea2/summary-precond-sonnet-explore/` |
 | 13 | 2026-11-30 | Alaina | Sonnet 5.5, `channels` + `precond`, full score, 5 repeats (same setup as Kimi's round 3; tuned seed ≈ 3.29 on test). Mean best test score: `llm_only` 2.42 (SD 0.07), `ours` 2.44 (0.09), `score_only` 2.44 (0.06); permutation p = 0.63–0.90, so no mode difference. Against Kimi's round 3 (2.70 / 2.80 / 2.78) every mode does about 1.9× less work, all 15 runs beat the tuned seed by 5–16× in work, and real time agrees with the work score (0.07–0.18× the seed's time). Every mode reaches ≈ 2.38 on validation within 5 calls and then barely moves: almost every best program is the same design (two-level, 4 × 4 aggregation, exact coarse solve). The report: a parameter stuck at a bound gets its bound widened 15/15 times (control: 30% / 18% of unflagged parameters get a bound widened in `ours` / `score_only`); 18% of `ours` replies cite it vs 1%; tuning had converged in about half the `ours` reports. Against Artemis's baselines at N = 64 (her machine): 14 of 15 best programs score below AMG-PCG Ruge–Stüben (2.565). Cost $7.34 for 15 runs. | `results/idea2/channels64-precond-*-sonnet-r*`, `results/idea2/summary-precond-sonnet/` |
 | 4, 14 | 2026-11-30 | Artemis | Baselines in work units, through the harness's own `evaluate_iterations` (AMG from AlgebraicMultigrid.jl, V-cycle with symmetric Gauss–Seidel, hierarchy built in `prepare` so its setup counts), with all 15 round-3 best programs and the tuned seed rescored on the same machine. Test score: AMG-PCG Ruge–Stüben 2.565 (12 iterations at 10⁸, 23.0 matvecs per V-cycle, setup 113), smoothed aggregation 2.598 (36 iterations at 10⁸, 15.9, setup 80), SGS-PCG 2.944, Jacobi-PCG 2.978, tuned seed 3.255. 3 of 15 best programs beat both AMGs: `score_only`-r1 2.389 (1.5× less work than Ruge–Stüben), `ours`-r2 2.506, `ours`-r3 2.554 (4 unconverged); `llm_only`-r5 2.584 is between them. The best programs win by cheap iterations (4.6–8.6 matvecs) and small setup (24–31), not by fewer iterations. Caveat: timed, AMG's V-cycle costs about 2× its operation count (7.9 and 12.4 matvecs counted; the hand-written SGS shows the same 2×). Counting AMG's operations instead puts it at ≈ 2.40, level with the best program. So at N = 64: on par with AMG, ahead under the harness's own rule. | `results/idea2/baselines-work/channels64.*` |

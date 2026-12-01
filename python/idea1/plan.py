@@ -100,6 +100,11 @@ STAGES = {
                     about="one LLM call per step, no critique or feedback call"),
     "opro": stage("Artemis", MODEL_SUBSET, [NOTHINK], ["history"], method="opro",
                   samples=OPRO_CANDIDATES, about="OPRO: 4 proposals per step, best so far kept"),
+    # Step A1, stage 3 (docs/idea2_runs.md): the same 20 problems with a step rule deciding the
+    # length of each proposal from loss values; run once per rule with --step-rule and --name.
+    # The uncorrected comparison is the first 20 steps of "long".
+    "steprules": stage("Alaina", MODEL_SUBSET, [NOTHINK], ["history"], steps=20,
+                       about="TextGrad + --step-rule accept / backtrack3 / search3"),
     "mainB-solvers": stage("Artemis", instances(SOLVERS, [1, 2]), [NOTHINK], ["loss", "history"],
                            about="instances 2-3 of every solver setting, for error bars"),
     "mainB-testfns": stage("Alaina", instances(TESTFNS, [1, 2]), [NOTHINK], ["loss", "history"],
