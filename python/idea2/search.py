@@ -199,6 +199,8 @@ def main():
     ap.add_argument("--seed-only", action="store_true", help="evaluate the starting program and stop")
     ap.add_argument("--explore", action="store_true",
                     help="exploration rules in the prompt (all modes) and a note in the gradient report when tuning has converged (ours)")
+    ap.add_argument("--structural", action="store_true",
+                    help="prompt rule (all modes): settings changes count as tuning; aim for new components")
     ap.add_argument("--seed", help="starting program, a file in julia/idea2/seeds/ (default: the frame's simple seed)")
     args = ap.parse_args()
 
@@ -240,7 +242,8 @@ def main():
     history, last_failure = [], None
     for it in range(1, 0 if args.seed_only else args.iterations + 1):
         t0 = time.time()
-        sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels, explore=args.explore)
+        sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels, explore=args.explore,
+                              structural=args.structural)
         user_p = user_prompt(args.mode, best, levels, last_failure, history, explore=args.explore)
         try:
             reply = ask(coder, user_p, sys_p)

@@ -101,14 +101,28 @@ BLEND_RULE = ("- Blend instead of choosing: where you are unsure between two com
               "Both components count towards the cost of each iteration, so remove the unused one afterwards.")
 
 
-def system_prompt(mode, frame, family, N, levels, explore=False):
+# Added with search.py --structural (Artemis's Phase 2 runs from the AMG seed); off by default.
+# The starting program already matches the best-configured library AMG, so settings changes
+# alone cannot make a defensible improvement; this asks for new components instead.
+STRUCTURAL_RULE = ("- Structure, not settings: changing the coarsest-level size, strength thresholds, numbers of "
+                   "smoothing sweeps or similar settings of the current design counts as tuning a standard method, "
+                   "not as a new design. Spend your attempts on new components instead: how unknowns are grouped into "
+                   "aggregates (for example along strongly connected, high-conductivity paths), how corrections are "
+                   "interpolated between levels, how the coarse correction or the smoother works. Keep the program "
+                   "symmetric and its cost per iteration close to the current one.")
+
+
+def system_prompt(mode, frame, family, N, levels, explore=False, structural=False):
     text = SYSTEM.format(N=N, family_description=FAMILIES[family], interface=INTERFACES[frame],
                          tuning_note=TUNING_NOTES[mode], levels=", ".join(f"{lv:g}" for lv in levels),
                          fn=APPLIED[frame], first=FIRST[frame], max_cost=MAX_COST)
+    marker = "\n\nReply with a short explanation"
     if explore:
-        marker = "\n\nReply with a short explanation"
         assert text.count(marker) == 1
         text = text.replace(marker, "\n" + EXPLORE_RULE + "\n" + BLEND_RULE + marker)
+    if structural:
+        assert text.count(marker) == 1
+        text = text.replace(marker, "\n" + STRUCTURAL_RULE + marker)
     return text
 
 

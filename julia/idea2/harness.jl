@@ -462,5 +462,6 @@ function evaluate_iterations(c::Candidate, θ, probs, maxit)
                 "median_final_residual_by_contrast" => Dict(k => median(v) for (k, v) in resid),
                 "failed" => sum(length(v) for v in values(eff)) - sum(values(converged)),
                 "maxit" => maxit, "score" => score,
+                "effective_iterations" => eff,          # per problem, for rescoring (score_baselines.jl)
                 "seconds_per_iteration" => seconds / max(total_its, 1))
 end

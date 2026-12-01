@@ -137,9 +137,13 @@ Three feedback modes (`--mode`), compared at the same number of LLM calls:
 | `ours` | Enzyme tuning | + the gradient report (sensitivities, θ at bounds, loss by contrast) |
 
 The starting programs are in `julia/idea2/seeds/` (Jacobi polynomial preconditioner;
-damped Jacobi with momentum; and a strong one, `precond_sa_amg.jl`, multilevel
-smoothed-aggregation AMG, chosen with `--seed precond_sa_amg.jl` and run with `--m 10` so the
-training loss stays above round-off). Check the harness for free (Enzyme vs finite differences,
+damped Jacobi with momentum; and strong ones, multilevel smoothed-aggregation AMG, chosen
+with `--seed <file>` and run with `--m 10` so the training loss stays above round-off:
+`precond_sa_amg.jl` (first version, does not scale past N = 128), `precond_sa_amg_v2.jl`
+(matches the best-configured AlgebraicMultigrid.jl; use this one) and `precond_sa_amg_v2_pilot.jl`
+(a pilot's best program from v2)). Optional prompt flags: `--explore` (try different designs,
+blend weights; see `docs/idea2_changes.md`) and `--structural` (settings changes count as
+tuning; aim for new components). Check the harness for free (Enzyme vs finite differences,
 tuning, iteration counts), then run a search (`--model mock` tests the loop for free):
 
 ```
@@ -165,4 +169,9 @@ JULIA_LOAD_PATH="@:$PWD/julia/idea2/baselines:@stdlib" julia --project=julia \
     julia/idea2/score_baselines.jl channels 64 results/idea2/channels64-precond-*-r*
 ```
 
-Outputs in `results/idea2/baselines-work/<family><N>.json` and `.md`.
+Outputs in `results/idea2/baselines-work/<family><N><TAG>.json` and `.md` (`TAG` from the
+environment, e.g. `TAG=-final`). Each method gets a timed score and, where its cycle is known
+(library AMG, Jacobi, SGS, programs built on the AMG seed), a counted score (passes over
+nonzeros). By default it also sweeps library AMG settings (`SWEEP=0`: the two defaults only)
+and scores each run's tuned starting program. Run it alone, with `OPENBLAS_NUM_THREADS=1`,
+since timed costs are noisy under load. Details: `docs/idea2_phase2.md`, section 8.
