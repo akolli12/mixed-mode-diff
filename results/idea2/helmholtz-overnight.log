@@ -39,3 +39,70 @@ Wrote /Users/alainakolli/Documents/MAS.S62/mixed-mode-diff/julia/idea2/../../res
 [2026-12-04 04:52:15] all done. Table: results/idea2/baselines-work/helmholtz_inclusions-runs.md
 [2026-12-04 08:44:29] start: rounds 2 3, modes ours score_only llm_only, 15 calls per run
 [2026-12-04 08:44:29] start helmholtz-inclusions-ours-sonnet-r2
+[2026-12-04 10:17:52] end helmholtz-inclusions-ours-sonnet-r2 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.240 (mean log10 work; iterations only: 1.755); cost per iteration 21.7 matvecs; median iterations by contrast {'16': 112, '2': 14, '32': 405, '4': 22, '8': 42}
+  start: test score 3.398 (mean log10 work; iterations only: 1.835); cost per iteration 28.1 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 132129 in / 87160 out. Results in results/idea2/helmholtz-inclusions-ours-sonnet-r2
+[2026-12-04 10:17:52] start helmholtz-inclusions-score_only-sonnet-r2
+[2026-12-04 11:36:14] end helmholtz-inclusions-score_only-sonnet-r2 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.307 (mean log10 work; iterations only: 1.921); cost per iteration 16.2 matvecs; median iterations by contrast {'16': 170, '2': 18, '32': 578, '4': 34, '8': 67}
+  start: test score 3.399 (mean log10 work; iterations only: 1.835); cost per iteration 27.8 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 126708 in / 87356 out. Results in results/idea2/helmholtz-inclusions-score_only-sonnet-r2
+[2026-12-04 11:36:14] start helmholtz-inclusions-llm_only-sonnet-r2
+[2026-12-04 11:50:35] end helmholtz-inclusions-llm_only-sonnet-r2 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.448 (mean log10 work; iterations only: 2.059); cost per iteration 16.6 matvecs; median iterations by contrast {'16': 268, '2': 19, '32': 902, '4': 44, '8': 106}
+  start: test score 3.658 (mean log10 work; iterations only: 2.111); cost per iteration 27.6 matvecs; median iterations by contrast {'16': 292, '2': 24, '32': 905, '4': 53, '8': 118}
+LLM calls 15, tokens 124223 in / 88213 out. Results in results/idea2/helmholtz-inclusions-llm_only-sonnet-r2
+[2026-12-04 11:50:35] start helmholtz-inclusions-ours-sonnet-r3
+[2026-12-04 13:34:01] end helmholtz-inclusions-ours-sonnet-r3 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.302 (mean log10 work; iterations only: 1.786); cost per iteration 24.7 matvecs; median iterations by contrast {'16': 117, '2': 18, '32': 340, '4': 26, '8': 50}
+  start: test score 3.455 (mean log10 work; iterations only: 1.835); cost per iteration 27.9 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 133687 in / 89670 out. Results in results/idea2/helmholtz-inclusions-ours-sonnet-r3
+[2026-12-04 13:34:01] start helmholtz-inclusions-score_only-sonnet-r3
+[2026-12-04 15:11:20] end helmholtz-inclusions-score_only-sonnet-r3 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.265 (mean log10 work; iterations only: 1.809); cost per iteration 20.5 matvecs; median iterations by contrast {'16': 120, '2': 18, '32': 440, '4': 26, '8': 50}
+  start: test score 3.377 (mean log10 work; iterations only: 1.835); cost per iteration 26.5 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 129569 in / 89219 out. Results in results/idea2/helmholtz-inclusions-score_only-sonnet-r3
+[2026-12-04 15:11:20] start helmholtz-inclusions-llm_only-sonnet-r3
+[2026-12-04 15:24:38] end helmholtz-inclusions-llm_only-sonnet-r3 (exit 0); last lines:
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.363 (mean log10 work; iterations only: 1.980); cost per iteration 16.4 matvecs; median iterations by contrast {'16': 191, '2': 21, '32': 628, '4': 44, '8': 81}
+  start: test score 3.658 (mean log10 work; iterations only: 2.111); cost per iteration 27.6 matvecs; median iterations by contrast {'16': 292, '2': 24, '32': 905, '4': 53, '8': 118}
+LLM calls 15, tokens 120422 in / 88932 out. Results in results/idea2/helmholtz-inclusions-llm_only-sonnet-r3
+[2026-12-04 15:24:38] rescoring: 9 runs
+helmholtz_inclusions test split: frequencies [2.0, 4.0, 8.0, 16.0, 32.0], 40 problems
+no preconditioner                                          score 4.903  cost   0.1  prepare+setup (largest)      0.0  failed  40  (34 s)
+    iterations 2: 3771, 4: 8103, 8: 17683, 16: 17697, 32: 15477 | work 2: 27886, 4: 59593, 8: 129495, 16: 129234, 32: 112791
+direct solve: sparse LU of A itself (1 iteration)          score 2.536  cost  10.3  prepare+setup (largest)    589.4  failed   0  (5 s)
+    iterations 2: 1, 4: 1, 8: 1, 16: 1, 32: 1 | work 2: 227, 4: 245, 8: 317, 16: 452, 32: 601
+exact shifted Laplacian (β = 0.5, sparse LU)               score 3.179  cost   9.9  prepare+setup (largest)    753.4  failed   0  (35 s)
+    iterations 2: 16, 4: 27, 8: 60, 16: 140, 32: 376 | work 2: 489, 4: 690, 8: 1341, 16: 2828, 32: 7174
+shifted-Laplacian multigrid, textbook θ (seed at THETA0)   score 3.661  cost  26.6  prepare+setup (largest)    166.6  failed   3  (121 s)
+    iterations 2: 24, 4: 53, 8: 118, 16: 292, 32: 905 | work 2: 946, 4: 1876, 8: 4067, 16: 9974, 32: 30745
+helmholtz-inclusions-seed-tuned                            score 3.393  cost  26.6  prepare+setup (largest)    131.0  failed   0  (63 s)
+    iterations 2: 16, 4: 28, 8: 58, 16: 140, 32: 438 | work 2: 653, 4: 1025, 8: 2058, 16: 4839, 32: 14895
+helmholtz-inclusions-llm_only-sonnet-r1                    score 3.372  cost  15.6  prepare+setup (largest)    128.6  failed   1  (60 s)
+    iterations 2: 21, 4: 44, 8: 82, 16: 192, 32: 636 | work 2: 613, 4: 1031, 8: 1924, 16: 4446, 32: 14586
+helmholtz-inclusions-llm_only-sonnet-r2                    score 3.464  cost  16.5  prepare+setup (largest)    131.5  failed   3  (76 s)
+    iterations 2: 19, 4: 44, 8: 106, 16: 268, 32: 902 | work 2: 582, 4: 1090, 8: 2571, 16: 6435, 32: 21465
+helmholtz-inclusions-llm_only-sonnet-r3                    score 3.368  cost  15.8  prepare+setup (largest)    109.5  failed   1  (60 s)
+    iterations 2: 21, 4: 44, 8: 81, 16: 191, 32: 628 | work 2: 603, 4: 1039, 8: 1884, 16: 4417, 32: 14489
+helmholtz-inclusions-ours-sonnet-r1                        score 3.312  cost  34.2  prepare+setup (largest)    128.0  failed   0  (50 s)
+    iterations 2: 12, 4: 19, 8: 35, 16: 92, 32: 294 | work 2: 626, 4: 846, 8: 1543, 16: 3867, 32: 12265
+helmholtz-inclusions-ours-sonnet-r2                        score 3.235  cost  20.6  prepare+setup (largest)    100.9  failed   0  (49 s)
+    iterations 2: 14, 4: 22, 8: 42, 16: 112, 32: 405 | work 2: 509, 4: 652, 8: 1215, 16: 3216, 32: 11375
+helmholtz-inclusions-ours-sonnet-r3                        score 3.303  cost  23.4  prepare+setup (largest)     93.8  failed   0  (47 s)
+    iterations 2: 18, 4: 26, 8: 50, 16: 117, 32: 340 | work 2: 672, 4: 881, 8: 1615, 16: 3663, 32: 10445
+helmholtz-inclusions-score_only-sonnet-r1                  score 3.386  cost  15.8  prepare+setup (largest)     90.4  failed   2  (63 s)
+    iterations 2: 16, 4: 34, 8: 73, 16: 192, 32: 676 | work 2: 502, 4: 1413, 8: 1706, 16: 4495, 32: 15647
+helmholtz-inclusions-score_only-sonnet-r2                  score 3.332  cost  15.6  prepare+setup (largest)    116.8  failed   1  (57 s)
+    iterations 2: 18, 4: 34, 8: 67, 16: 170, 32: 578 | work 2: 611, 4: 867, 8: 1601, 16: 3983, 32: 13280
+helmholtz-inclusions-score_only-sonnet-r3                  score 3.288  cost  19.8  prepare+setup (largest)    114.5  failed   0  (51 s)
+    iterations 2: 18, 4: 26, 8: 50, 16: 120, 32: 440 | work 2: 659, 4: 785, 8: 1439, 16: 3300, 32: 11996
+Wrote /Users/alainakolli/Documents/MAS.S62/mixed-mode-diff/julia/idea2/../../results/idea2/baselines-work/helmholtz_inclusions-runs.md
+[2026-12-04 15:37:36] all done. Table: results/idea2/baselines-work/helmholtz_inclusions-runs.md

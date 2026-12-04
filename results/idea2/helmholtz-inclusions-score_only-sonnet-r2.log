@@ -1,0 +1,22 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.210 (cost 26.3 matvecs per iteration; 375 s)
+[1] score 3.265 (cost 25.8 matvecs per iteration)   best 3.210 (iteration 0); 408 s
+[2] score 3.117 (cost 15.5 matvecs per iteration)  NEW BEST   best 3.117 (iteration 2); 276 s
+[3] score 3.135 (cost 15.5 matvecs per iteration)   best 3.117 (iteration 2); 283 s
+[4] score 3.128 (cost 15.5 matvecs per iteration)   best 3.117 (iteration 2); 280 s
+[5] score 3.115 (cost 15.5 matvecs per iteration)  NEW BEST   best 3.115 (iteration 5); 280 s
+[6] score 3.124 (cost 15.7 matvecs per iteration)   best 3.115 (iteration 5); 278 s
+[7] score 3.130 (cost 15.7 matvecs per iteration)   best 3.115 (iteration 5); 277 s
+[8] score 3.139 (cost 15.3 matvecs per iteration)   best 3.115 (iteration 5); 277 s
+[9] score 3.135 (cost 15.6 matvecs per iteration)   best 3.115 (iteration 5); 276 s
+[10] score 3.796 (cost 10.8 matvecs per iteration)   best 3.115 (iteration 5); 222 s
+[11] score 3.380 (cost 13.5 matvecs per iteration)   best 3.115 (iteration 5); 210 s
+[12] score 3.134 (cost 15.5 matvecs per iteration)   best 3.115 (iteration 5); 290 s
+[13] score 3.124 (cost 15.3 matvecs per iteration)   best 3.115 (iteration 5); 280 s
+[14] score 3.128 (cost 15.3 matvecs per iteration)   best 3.115 (iteration 5); 279 s
+[15] score 3.138 (cost 15.7 matvecs per iteration)   best 3.115 (iteration 5); 283 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.307 (mean log10 work; iterations only: 1.921); cost per iteration 16.2 matvecs; median iterations by contrast {'16': 170, '2': 18, '32': 578, '4': 34, '8': 67}
+  start: test score 3.399 (mean log10 work; iterations only: 1.835); cost per iteration 27.8 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 126708 in / 87356 out. Results in results/idea2/helmholtz-inclusions-score_only-sonnet-r2

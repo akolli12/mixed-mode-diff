@@ -1,0 +1,22 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.212 (cost 26.4 matvecs per iteration; 373 s)
+[1] score 3.202 (cost 25.9 matvecs per iteration)  NEW BEST   best 3.202 (iteration 1); 398 s
+[2] score 3.171 (cost 20.9 matvecs per iteration)  NEW BEST   best 3.171 (iteration 2); 334 s
+[3] score 3.169 (cost 21.1 matvecs per iteration)  NEW BEST   best 3.169 (iteration 3); 332 s
+[4] score 3.197 (cost 18.7 matvecs per iteration)   best 3.169 (iteration 3); 341 s
+[5] score 3.205 (cost 26.2 matvecs per iteration)   best 3.169 (iteration 3); 442 s
+[6] score 3.185 (cost 21.7 matvecs per iteration)   best 3.169 (iteration 3); 336 s
+[7] score 3.180 (cost 26.6 matvecs per iteration)   best 3.169 (iteration 3); 450 s
+[8] score 3.143 (cost 23.0 matvecs per iteration)  NEW BEST   best 3.143 (iteration 8); 391 s
+[9] score 3.141 (cost 23.7 matvecs per iteration)  NEW BEST   best 3.141 (iteration 9); 381 s
+[10] score 3.129 (cost 23.0 matvecs per iteration)  NEW BEST   best 3.129 (iteration 10); 387 s
+[11] score 3.138 (cost 23.0 matvecs per iteration)   best 3.129 (iteration 10); 379 s
+[12] score 3.128 (cost 21.3 matvecs per iteration)  NEW BEST   best 3.128 (iteration 12); 379 s
+[13] score 3.125 (cost 22.6 matvecs per iteration)  NEW BEST   best 3.125 (iteration 13); 394 s
+[14] score 3.147 (cost 23.4 matvecs per iteration)   best 3.125 (iteration 13); 383 s
+[15] score 3.120 (cost 21.6 matvecs per iteration)  NEW BEST   best 3.120 (iteration 15); 387 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.302 (mean log10 work; iterations only: 1.786); cost per iteration 24.7 matvecs; median iterations by contrast {'16': 117, '2': 18, '32': 340, '4': 26, '8': 50}
+  start: test score 3.455 (mean log10 work; iterations only: 1.835); cost per iteration 27.9 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 133687 in / 89670 out. Results in results/idea2/helmholtz-inclusions-ours-sonnet-r3
