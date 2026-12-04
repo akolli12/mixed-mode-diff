@@ -1,0 +1,7 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+contrast levels [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.224 (cost 26.7 matvecs per iteration; 431 s)
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.386 (mean log10 work; iterations only: 1.835); cost per iteration 27.1 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+  start: test score 3.408 (mean log10 work; iterations only: 1.835); cost per iteration 28.2 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 0, tokens 0 in / 0 out. Results in results/idea2/helmholtz-inclusions-seed-tuned

@@ -1,0 +1,16 @@
+freq   8 inst 1: finite true | ‖b‖ 9.03e+02 | LU residual 3.9e-14 | GMRES exact inverse: 1 its (res 3.9e-14) | no precond: >500 its (res 4.3e-01) | seed loss(m=20)  -0.448 | V-cycle factor 3.800
+freq   8 inst 2: finite true | ‖b‖ 9.03e+02 | LU residual 8.8e-14 | GMRES exact inverse: 1 its (res 1.9e-13) | no precond: >500 its (res 4.5e-01) | seed loss(m=20)  -0.320 | V-cycle factor 3.529
+freq   8 inst 3: finite true | ‖b‖ 9.03e+02 | LU residual 3.3e-14 | GMRES exact inverse: 1 its (res 4.4e-14) | no precond: >500 its (res 3.6e-01) | seed loss(m=20)  -0.256 | V-cycle factor 3.774
+freq   8 inst 4: finite true | ‖b‖ 9.03e+02 | LU residual 8.1e-14 | GMRES exact inverse: 1 its (res 8.7e-14) | no precond: >500 its (res 3.4e-01) | seed loss(m=20)  -0.404 | V-cycle factor 3.379
+freq   8 inst 5: finite true | ‖b‖ 9.03e+02 | LU residual 4.5e-14 | GMRES exact inverse: 1 its (res 8.3e-14) | no precond: >500 its (res 2.6e-01) | seed loss(m=20)  -0.622 | V-cycle factor 3.758
+freq   8 inst 6: finite true | ‖b‖ 9.03e+02 | LU residual 2.1e-13 | GMRES exact inverse: 1 its (res 4.0e-13) | no precond: >500 its (res 3.9e-01) | seed loss(m=20)  -0.398 | V-cycle factor 3.127
+freq   8 inst 7: finite true | ‖b‖ 9.03e+02 | LU residual 1.2e-13 | GMRES exact inverse: 1 its (res 1.0e-13) | no precond: >500 its (res 3.5e-01) | seed loss(m=20)  -0.360 | V-cycle factor 3.557
+freq   8 inst 8: finite true | ‖b‖ 9.03e+02 | LU residual 1.4e-13 | GMRES exact inverse: 1 its (res 9.0e-14) | no precond: >500 its (res 4.3e-01) | seed loss(m=20)  -0.298 | V-cycle factor 3.226
+freq  16 inst 1: finite true | ‖b‖ NaN | LU residual NaN | GMRES exact inverse: 51 its (res Inf) | no precond: >500 its (res Inf) | seed loss(m=20)  -0.362 | V-cycle factor NaN
+freq  16 inst 2: finite true | ‖b‖ 3.61e+03 | LU residual 6.4e-13 | GMRES exact inverse: 1 its (res 9.3e-13) | no precond: >500 its (res 3.5e-01) | seed loss(m=20)  -0.304 | V-cycle factor 3.062
+freq  16 inst 3: finite true | ‖b‖ 3.61e+03 | LU residual 2.6e-13 | GMRES exact inverse: 1 its (res 2.3e-13) | no precond: >500 its (res 1.8e-01) | seed loss(m=20)  -0.614 | V-cycle factor 3.421
+freq  16 inst 4: finite true | ‖b‖ NaN | LU residual NaN | GMRES exact inverse: 51 its (res Inf) | no precond: >500 its (res Inf) | seed loss(m=20)  -0.130 | V-cycle factor NaN
+freq  16 inst 5: finite true | ‖b‖ NaN | LU residual NaN | GMRES exact inverse: 51 its (res Inf) | no precond: >500 its (res Inf) | seed loss(m=20)  -0.339 | V-cycle factor NaN
+freq  16 inst 6: finite true | ‖b‖ 3.61e+03 | LU residual 7.4e-13 | GMRES exact inverse: 1 its (res 6.2e-13) | no precond: >500 its (res 3.8e-01) | seed loss(m=20)  -0.287 | V-cycle factor 3.034
+freq  16 inst 7: finite true | ‖b‖ NaN | LU residual NaN | GMRES exact inverse: 51 its (res Inf) | no precond: >500 its (res Inf) | seed loss(m=20)  -0.400 | V-cycle factor NaN
+freq  16 inst 8: finite true | ‖b‖ NaN | LU residual NaN | GMRES exact inverse: 51 its (res Inf) | no precond: >500 its (res Inf) | seed loss(m=20)  -0.333 | V-cycle factor NaN

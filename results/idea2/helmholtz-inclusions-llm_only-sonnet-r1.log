@@ -1,0 +1,22 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.502 (cost 28.0 matvecs per iteration; 12 s)
+[1] score 3.517 (cost 25.7 matvecs per iteration)   best 3.502 (iteration 0); 44 s
+[2] score 3.320 (cost 21.1 matvecs per iteration)  NEW BEST   best 3.320 (iteration 2); 38 s
+[3] score 3.197 (cost 15.4 matvecs per iteration)  NEW BEST   best 3.197 (iteration 3); 38 s
+[4] score 3.187 (cost 15.4 matvecs per iteration)  NEW BEST   best 3.187 (iteration 4); 36 s
+[5] score 3.185 (cost 15.8 matvecs per iteration)  NEW BEST   best 3.185 (iteration 5); 39 s
+[6] score 3.186 (cost 15.4 matvecs per iteration)   best 3.185 (iteration 5); 36 s
+[7] score 3.973 (cost 13.7 matvecs per iteration)   best 3.185 (iteration 5); 43 s
+[8] score 3.221 (cost 16.2 matvecs per iteration)   best 3.185 (iteration 5); 36 s
+[9] score 3.365 (cost 15.2 matvecs per iteration)   best 3.185 (iteration 5); 35 s
+[10] score 3.308 (cost 15.4 matvecs per iteration)   best 3.185 (iteration 5); 33 s
+[11] score 3.177 (cost 15.1 matvecs per iteration)  NEW BEST   best 3.177 (iteration 11); 37 s
+[12] score 3.221 (cost 15.1 matvecs per iteration)   best 3.177 (iteration 11); 32 s
+[13] score 3.260 (cost 15.4 matvecs per iteration)   best 3.177 (iteration 11); 38 s
+[14] score 3.177 (cost 15.4 matvecs per iteration)   best 3.177 (iteration 11); 40 s
+[15] score 3.414 (cost 13.2 matvecs per iteration)   best 3.177 (iteration 11); 43 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.366 (mean log10 work; iterations only: 1.982); cost per iteration 16.4 matvecs; median iterations by contrast {'16': 192, '2': 21, '32': 636, '4': 44, '8': 82}
+  start: test score 3.663 (mean log10 work; iterations only: 2.111); cost per iteration 27.6 matvecs; median iterations by contrast {'16': 292, '2': 24, '32': 905, '4': 53, '8': 118}
+LLM calls 15, tokens 124257 in / 89985 out. Results in results/idea2/helmholtz-inclusions-llm_only-sonnet-r1

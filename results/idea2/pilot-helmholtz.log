@@ -1,0 +1,12 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.234 (cost 28.1 matvecs per iteration; 353 s)
+[1] score 3.253 (cost 26.0 matvecs per iteration)   best 3.234 (iteration 0); 377 s
+[2] failed while running   best 3.234 (iteration 0); 933 s
+[3] score 3.227 (cost 26.5 matvecs per iteration)  NEW BEST   best 3.227 (iteration 3); 487 s
+[4] score 3.238 (cost 26.1 matvecs per iteration)   best 3.227 (iteration 3); 485 s
+[5] score 3.104 (cost 13.7 matvecs per iteration)  NEW BEST   best 3.104 (iteration 5); 304 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.319 (mean log10 work; iterations only: 1.924); cost per iteration 16.8 matvecs; median iterations by contrast {'16': 173, '2': 18, '32': 567, '4': 34, '8': 69}
+  start: test score 3.399 (mean log10 work; iterations only: 1.835); cost per iteration 27.9 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 5, tokens 50442 in / 29037 out. Results in results/idea2/pilot-helmholtz-inclusions-ours-sonnet

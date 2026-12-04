@@ -85,11 +85,13 @@ end
 
 """Problems for the given instances (1-based) at every level of `levels`."""
 function load_problems(datadir, family, N, split, instances, levels)
+    startswith(family, "helmholtz_") && return load_helmholtz_problems(datadir, family, split, instances, levels)
     ds = load_diffusion(joinpath(datadir, "diffusion_$(family)_N$(N)_$(split).h5"))
     return [make_problem(ds, s, lv) for lv in levels for s in instances]
 end
 
 contrast_levels(datadir, family, N) = begin
+    startswith(family, "helmholtz_") && return helmholtz_levels(datadir, family)   # frequencies
     ds = load_diffusion(joinpath(datadir, "diffusion_$(family)_N$(N)_train.h5"))
     startswith(family, "lognormal") ? Float64.(ds.sigma2) : Float64.(ds.contrast_exponents)
 end
@@ -108,6 +110,11 @@ function matvec!(y::AbstractVector, P::DiffusionProblem, x::AbstractVector)
     end
     return y
 end
+
+level(P::DiffusionProblem) = P.contrast        # the axis results are grouped by (Helmholtz: frequency)
+iteration_overhead(P::DiffusionProblem, e) = 0.0   # extra work per run beyond iterations × (1 + cost)
+
+include("helmholtz.jl")                        # Helmholtz family (step 18): problems, GMRES
 
 # ---------------------------------------------------------------- running a candidate
 
@@ -214,7 +221,8 @@ end
 
 """Seconds per matvec! on problem P (minimum over `reps` timings)."""
 function matvec_seconds(P; reps = 3)
-    x = randn(P.n); y = zeros(P.n)
+    T = eltype(P.b)                              # Float64 (diffusion) or ComplexF64 (Helmholtz)
+    x = randn(T, P.n); y = zeros(T, P.n)
     mv() = matvec!(y, P, x)
     mv()
     return minimum(seconds_per_call(mv) for _ in 1:reps)
@@ -229,7 +237,8 @@ counted as 1 by the caller."""
 function cost_per_iteration(c, θ, P; reps = 5, limit = Inf)   # c::Candidate (defined below)
     C = prepared(c, P)
     S = c.f1(P, C, θ)
-    x = randn(P.n); y = zeros(P.n); yv = zeros(P.n); xs = zeros(P.n)
+    T = eltype(P.b)
+    x = randn(T, P.n); y = zeros(T, P.n); yv = zeros(T, P.n); xs = zeros(T, P.n)
     mv() = matvec!(yv, P, x)
     app = c.frame == "precond" ? (() -> c.f2(y, x, P, S, θ)) : (() -> c.f2(xs, x, P, S, θ))
     mv(); app()                                     # compile and warm up
@@ -257,6 +266,25 @@ function fixed_cost(c, θ, probs)
     return (prepare = t_prep / t_mv, setup = t_setup / t_mv)
 end
 
+"""Fixed work per problem when the problems differ in size (Helmholtz: the grid grows with the
+frequency): for each size, prepare (median over the problems of that size) and one warm setup
+call, in matvec! equivalents of that size. Returns n => (prepare, setup)."""
+function fixed_cost_by_size(c, θ, probs)
+    for P in probs
+        prepared(c, P)
+    end
+    out = Dict{Int,NamedTuple{(:prepare, :setup),Tuple{Float64,Float64}}}()
+    for n in unique(P.n for P in probs)
+        ps = [P for P in probs if P.n == n]
+        P = first(ps); C = prepared(c, P)
+        t_mv = matvec_seconds(P)
+        t_prep = median([c.prep_time[Q] for Q in ps])
+        t_setup = seconds_per_call(() -> c.f1(P, C, θ))
+        out[n] = (prepare = t_prep / t_mv, setup = t_setup / t_mv)
+    end
+    return out
+end
+
 # ---------------------------------------------------------------- loading a candidate
 
 struct Candidate
@@ -277,7 +305,7 @@ const LOADED_MODULES = Module[]   # rooted for the life of the process, so the G
 
 const CANDIDATE_PRELUDE = """
 using LinearAlgebra
-import Main: DiffusionProblem, matvec!
+import Main: DiffusionProblem, HelmholtzProblem, matvec!
 """
 
 """Whether some method of f takes exactly k positional arguments (argument types are not checked)."""
@@ -405,10 +433,10 @@ function gradient_report(c::Candidate, best, history, g_start, probs, m)
     end
     by_level = Dict{String,Float64}()
     for (P, L) in zip(probs, best.losses)
-        key = @sprintf("%g", P.contrast)
+        key = @sprintf("%g", level(P))
         by_level[key] = get(by_level, key, 0.0) + L
     end
-    counts = Dict(k => count(P -> @sprintf("%g", P.contrast) == k, probs) for k in keys(by_level))
+    counts = Dict(k => count(P -> @sprintf("%g", level(P)) == k, probs) for k in keys(by_level))
     for k in keys(by_level); by_level[k] /= counts[k]; end
     # Enzyme vs central finite differences on the most sensitive parameter.
     check = nothing
@@ -434,23 +462,34 @@ function evaluate_iterations(c::Candidate, θ, probs, maxit)
     # cost per iteration: the mean over the first and last problem (lowest and highest contrast)
     cost = mean(cost_per_iteration(c, θ, P) for P in unique([first(probs), last(probs)]))
     eff = Dict{String,Vector{Float64}}()
+    probs_of = Dict{String,Vector{Any}}()       # the problems behind eff[key], in the same order
     resid = Dict{String,Vector{Float64}}()
     converged = Dict{String,Int}()
     t0 = time()
     total_its = 0
     for P in probs
         its, res = count_f(c.f1, c.f2, P, prepared(c, P), θ, maxit)
-        key = @sprintf("%g", P.contrast)
+        key = @sprintf("%g", level(P))
         total_its += min(its, maxit)
         push!(get!(eff, key, Float64[]), effective_iterations(its, res, maxit))
+        push!(get!(probs_of, key, Any[]), P)
         push!(get!(resid, key, Float64[]), res)
         converged[key] = get(converged, key, 0) + (its <= maxit)
     end
     seconds = time() - t0
     # Selection score: mean log10 work = fixed + effective iterations × (1 + cost), in
     # matvec! equivalents (lower is better). The iteration-only score is kept for comparison.
-    fixed = fixed_cost(c, θ, probs)
-    work = Dict(k => [fixed.prepare + fixed.setup + e * (1 + cost) for e in v] for (k, v) in eff)
+    # (Helmholtz adds GMRES's orthogonalisation via iteration_overhead; 0 for diffusion.)
+    if allequal(P.n for P in probs)
+        fixed = fixed_cost(c, θ, probs)
+        fixed_of = P -> fixed.prepare + fixed.setup
+    else                                        # sizes differ: fixed work per size, reported for the largest
+        by_size = fixed_cost_by_size(c, θ, probs)
+        fixed = by_size[maximum(keys(by_size))]
+        fixed_of = P -> by_size[P.n].prepare + by_size[P.n].setup
+    end
+    work = Dict(k => [fixed_of(P) + e * (1 + cost) + iteration_overhead(P, e) for (P, e) in zip(probs_of[k], v)]
+                for (k, v) in eff)
     iteration_score = mean(log10(e) for v in values(eff) for e in v)
     score = mean(log10(w) for v in values(work) for w in v)
     return Dict("median_iterations_by_contrast" => Dict(k => median(v) for (k, v) in eff),

@@ -1,0 +1,12 @@
+helmholtz_inclusions test split: frequencies [2.0, 4.0, 8.0, 16.0, 32.0], 40 problems
+no preconditioner                                          score 4.903  cost   0.1  prepare+setup (largest)      0.0  failed  40  (33 s)
+    iterations 2: 3771, 4: 8103, 8: 17683, 16: 17697, 32: 15477 | work 2: 27896, 4: 59615, 8: 129542, 16: 129281, 32: 112832
+direct solve: sparse LU of A itself (1 iteration)          score 2.574  cost  10.7  prepare+setup (largest)    737.5  failed   0  (6 s)
+    iterations 2: 1, 4: 1, 8: 1, 16: 1, 32: 1 | work 2: 292, 4: 265, 8: 333, 16: 381, 32: 750
+exact shifted Laplacian (β = 0.5, sparse LU)               score 3.180  cost   9.8  prepare+setup (largest)    881.8  failed   0  (38 s)
+    iterations 2: 16, 4: 27, 8: 60, 16: 140, 32: 376 | work 2: 511, 4: 685, 8: 1303, 16: 2791, 32: 7268
+shifted-Laplacian multigrid, textbook θ (seed at THETA0)   score 3.680  cost  27.4  prepare+setup (largest)    176.2  failed   3  (123 s)
+    iterations 2: 24, 4: 53, 8: 118, 16: 292, 32: 905 | work 2: 988, 4: 2017, 8: 4258, 16: 10300, 32: 31491
+helmholtz-inclusions-seed-tuned                            score 3.414  cost  28.2  prepare+setup (largest)     73.7  failed   0  (63 s)
+    iterations 2: 16, 4: 28, 8: 58, 16: 140, 32: 438 | work 2: 701, 4: 1084, 8: 2142, 16: 5023, 32: 15510
+Wrote /Users/alainakolli/Documents/MAS.S62/mixed-mode-diff/julia/idea2/../../results/idea2/baselines-work/helmholtz_inclusions.md

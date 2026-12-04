@@ -36,10 +36,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "idea1"))
-from prompts import MODES, system_prompt, user_prompt  # noqa: E402
+from prompts import MODES, is_helmholtz, level_name, system_prompt, user_prompt  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SEEDS = {"precond": "precond_jacobi_poly.jl", "solver": "solver_jacobi_momentum.jl"}
+HELMHOLTZ_SEED = "precond_helmholtz_slmg.jl"   # families helmholtz_<medium> (step 18; precond frame only)
 
 
 class JuliaWorker:
@@ -204,6 +205,11 @@ def main():
     ap.add_argument("--seed", help="starting program, a file in julia/idea2/seeds/ (default: the frame's simple seed)")
     args = ap.parse_args()
 
+    if is_helmholtz(args.family) and args.frame != "precond":
+        sys.exit("Helmholtz families have only the precond frame.")
+    if is_helmholtz(args.family) and args.test == list(range(1, 17)):
+        args.test = list(range(1, 9))          # the Helmholtz test split has 8 instances
+
     out = REPO_ROOT / "results" / "idea2" / args.name
     if (out / "candidates.jsonl").exists():
         sys.exit(f"{out} already has results; choose another --name.")
@@ -217,7 +223,7 @@ def main():
     print(f"Starting Julia ({args.family}, N={args.N}) ...", flush=True)
     julia = JuliaWorker(setup)
     levels = julia.info["levels"]
-    print(f"contrast levels {levels}; {julia.info['train_problems']} training and "
+    print(f"levels ({level_name(args.family)}) {levels}; {julia.info['train_problems']} training and "
           f"{julia.info['val_problems']} validation problems", flush=True)
     tune = args.mode != "llm_only"
 
@@ -229,7 +235,7 @@ def main():
         with (out / "candidates.jsonl").open("a") as fh:
             fh.write(json.dumps(row) + "\n")
 
-    seed_code = (REPO_ROOT / "julia" / "idea2" / "seeds" / (args.seed or SEEDS[args.frame])).read_text()
+    seed_code = (REPO_ROOT / "julia" / "idea2" / "seeds" / (args.seed or (HELMHOLTZ_SEED if is_helmholtz(args.family) else SEEDS[args.frame]))).read_text()
     ev = evaluate(seed_code)
     if not ev.get("ok"):
         sys.exit(f"The starting program failed: {ev}")
@@ -244,7 +250,8 @@ def main():
         t0 = time.time()
         sys_p = system_prompt(args.mode, args.frame, args.family, args.N, levels, explore=args.explore,
                               structural=args.structural)
-        user_p = user_prompt(args.mode, best, levels, last_failure, history, explore=args.explore)
+        user_p = user_prompt(args.mode, best, levels, last_failure, history, explore=args.explore,
+                             level_name=level_name(args.family))
         try:
             reply = ask(coder, user_p, sys_p)
         except Exception as err:          # API failure or empty answer: counts as a used call

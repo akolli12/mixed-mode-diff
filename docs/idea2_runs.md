@@ -10,6 +10,31 @@ Fill in **Who** when we split the work, update **Status** as steps finish, add o
 finished run to the **Run log**, and write each step's headline result in the **Results log**
 at the bottom.
 
+## Update (2026-12-04, Alaina): Helmholtz (step 18) built, round 1 of 3 done
+
+Details: `docs/idea2_changes.md`, round 6 (what changed in the code and why), and the Results
+log below (step 18). Short version:
+- **Harness:** Helmholtz families `helmholtz_<medium>` (levels = frequency, 2–32 wavelengths,
+  grid grows with it), complex arithmetic, flexible GMRES around the LLM's preconditioner,
+  GMRES orthogonalisation counted as work. Enzyme handles complex code (checked against finite
+  differences). Diffusion prompts and numbers unchanged.
+- **Seed** (`seeds/precond_helmholtz_slmg.jl`): shifted Laplacian with the real PML, one
+  multigrid V-cycle with alternating line Gauss–Seidel (point smoothers do not converge in the
+  PML), exact coarsest solve as loops. Enzyme tuning alone takes it from 3.667 to 3.401 on test
+  (iterations at 32 wavelengths 905 → 438, about the exact shifted Laplacian's 376).
+- **Round 1** (Sonnet 5.5, `--explore`, 15 calls, `inclusions`): test score (rescored alone)
+  `ours` 3.287, `score_only` 3.352, `llm_only` 3.380, tuned seed 3.401. `ours` took the
+  opposite route to the others (more work per iteration, fewer iterations than even the exact
+  shifted Laplacian). One run per mode, so not yet evidence of a mode difference.
+- **Caveat for the write-up:** in 2D a sparse direct solve of A (2.523) beats every iterative
+  method here, and the exact shifted Laplacian by sparse LU (3.180) beats every LLM program;
+  LLM programs may not use sparse factorisations. The claim is about pushing a scalable
+  preconditioner, not the best way to solve these systems.
+- **Bug worth knowing:** on Apple M-series, `LinearAlgebra.norm` of a complex vector returned
+  NaN for some right-hand sides (BLAS `dznrm2`); the Helmholtz code uses its own loops.
+- **Next:** rounds 2 and 3 (`ROUNDS="2 3" caffeinate -is bash julia/idea2/run_helmholtz_overnight.sh`,
+  ~6.5 h, ~$7), then the permutation tests across 3 repeats per mode.
+
 ## Update (2026-12-01, Artemis): Phase 2 result vs the best-configured AMG
 
 Details: **[idea2_phase2.md](idea2_phase2.md), section 8**. Short version:
@@ -229,7 +254,7 @@ Julia process), CPU permitting.
 | 15 | Strong seeds in Julia: symmetric Gauss–Seidel and two-level smoothed-aggregation AMG | C | – | Artemis | – | 0 | – | free | AMG done (`seeds/precond_sa_amg.jl`, multilevel, `search.py --seed`; use `--m 10`); SGS skipped (AMG is the target) |
 | 16 | Phase 2 runs with the stronger model | R | 8, 12, 14, 15 | Artemis | ~4 | ~140 | ~5–8 h | ~$110 | done (2026-12-01): 6 runs × 30 calls, Sonnet 5.5, `ours`, `--explore --structural`, N = 256, from `precond_sa_amg_v2.jl` (3) and its pilot (3), ~$9.40; see the results log |
 | 17 | Generalization: best programs at N = 128 (small script) | C + R | 16 | Artemis | – | 0 | ~1 h | free | done: Phase 2 programs scored at N = 64, 128, 256 and on `inclusions` 128 (`score_baselines.jl`, `-final` tables) |
-| 18 | Helmholtz (stretch): GMRES harness, complex arithmetic, training loss | C | 16 | Artemis | TBD | TBD | TBD | TBD | only if time |
+| 18 | Helmholtz (stretch): GMRES harness, complex arithmetic, training loss; then 3 modes × 3 repeats | C + R | 16 | Alaina | 1 + 9 | 5 + 135 | ~10 h of runs | ~$11 | harness, seed and checks done (2026-12-02); round 1 done (2026-12-04, $3.44 + $0.39 pilot); rounds 2–3 next |
 | A1 | Part A: correcting the LLM's step length (Section 7.2 of the midterm) | C + R | – | Alaina | 20 problems | 0–600 | ~2 h | free–$10 | done (2026-11-30): offline analysis and trajectory runs ($20.83); next tries (`parabola`, `adaptive` step rules) listed in "Step A1" |
 | A2 | Part A (optional): `blackbox` feedback, history without the code | C + R | – | Artemis | 20 | ~600 | ~1–2 h | ~$10 | optional |
 | A3 | Part A (optional): GPT-6 Astra row in the model table | R | 11 | Artemis | 20 | 300 | ~3 h | ~$45 | optional |
@@ -497,6 +522,23 @@ with `N = 128` and sends the `test` command for each best program (code and θ f
 
 Only if Phase 2 goes well: a GMRES outer loop instead of CG, complex arithmetic in the
 harness (check that Enzyme handles it), and a matching training loss. See `idea2.md`.
+
+**Built (2026-12-02, Alaina)**; code changes in `docs/idea2_changes.md`, round 6. Checks, in
+order (all free, logs in `results/idea2/`): `check_complex_enzyme.jl` (go/no-go),
+`check_helmholtz.jl`, `diagnose_helmholtz.jl` and `diagnose_helmholtz_mg.jl` (how the
+NaN and the multigrid failure were found), `sweep_helmholtz_mg.jl` (seed settings), a mock
+search, `--seed-only` tuning, and `helmholtz_baselines.jl`. Runs, unattended, one at a time:
+
+```
+ROUNDS="1" caffeinate -is bash julia/idea2/run_helmholtz_overnight.sh 2>&1 | tee -a results/idea2/helmholtz-overnight.log
+```
+
+Settings: `helmholtz_inclusions`, Sonnet 5.5 medium, 15 calls, `--explore`, training on 2, 4,
+8 and 16 wavelengths (`--levels 2,4,8,16`, m = 20), test on all of 2–32 with
+`--maxit 1000 --timeout 1500` (at 32 wavelengths even the exact shifted Laplacian needs more
+than 500 iterations; full tuning at 16 wavelengths can take over 15 minutes). The script
+rescores every finished run alone at the end:
+`results/idea2/baselines-work/helmholtz_inclusions-runs.md`. Round 1 took 3.3 h.
 
 ### Step A1. Part A step-length correction
 
@@ -892,6 +934,10 @@ $0.95 / $4 per million input / output tokens; Astra at Prime Intellect's listed 
 | iteration-score/channels64-precond-score_only-r1 | 5 (round 1) | Alaina | 20 | 6 (4 timeouts > 900 s) | 2.559 → 1.601 | 2.714 → 1.605 | 103.1k / 101.3k | $0.50 | best from iteration 17; one iteration costs 26× the seed's |
 | iteration-score/channels64-precond-score_only-r2 | 5 (round 1) | Alaina | 20 | 7 (2 timeouts > 900 s) | 2.559 → 0.790 | 2.714 → 0.794 | 103.9k / 82.0k | $0.43 | best from iteration 14; one iteration costs 3045× the seed's |
 | iteration-score/channels64-precond-score_only-r3 | 5 (round 1) | Alaina | 20 | 6 (4 timeouts > 900 s) | 2.559 → 0.726 | 2.714 → 0.731 | 81.5k / 138.3k | $0.63 | best from iteration 20; one iteration costs 228× the seed's |
+| pilot-helmholtz-inclusions-ours-sonnet | 18 (pilot) | Alaina | 5 | 1 (running: > 900 s) | 3.234 → 3.104 | 3.399 → 3.319 | 50.4k / 29.0k | $0.39 | Helmholtz; mean log10 work; best from call 5 (one line sweep per side: cost 27.9 → 16.8, more iterations) |
+| helmholtz-inclusions-ours-sonnet-r1 | 18 (round 1) | Alaina | 15 | 0 | 3.210 → 3.100 | 3.399 → 3.359 (rescored alone: 3.287) | 138.5k / 87.6k | $1.15 | Helmholtz; best from call 14; two V-cycles per call, complex coarse correction, coarse shift scales; cost 32 per iteration, iterations 12 / 19 / 35 / 92 / 294 |
+| helmholtz-inclusions-score_only-sonnet-r1 | 18 (round 1) | Alaina | 15 | 0 | 3.210 → 3.122 | 3.398 → 3.337 (rescored: 3.352) | 127.3k / 88.8k | $1.14 | Helmholtz; best from call 9; cheaper smoothing (one line sweep per side), cost 16 |
+| helmholtz-inclusions-llm_only-sonnet-r1 | 18 (round 1) | Alaina | 15 | 0 | 3.502 → 3.177 | 3.663 → 3.366 (rescored: 3.380) | 124.3k / 90.0k | $1.15 | Helmholtz; no tuning, starts from the textbook θ; best from call 11; cheaper smoothing, cost 16 |
 
 ## Results log
 
@@ -901,6 +947,7 @@ the folder it came from.
 | Step | Date | Who | Result | Folder |
 |---|---|---|---|---|
 | 0 | | Artemis | Enzyme's gradients through all solver iterations match finite differences | `julia/idea2/check_harness.jl` |
+| 18 | 2026-12-04 | Alaina | **Helmholtz, round 1 of 3** (`inclusions`, Sonnet 5.5, `--explore`, 15 calls; trained on 2–16 wavelengths, tested on 2–32; scores rescored alone, mean log10 work). Baselines: no preconditioner 4.903 (none converge), textbook shifted-Laplacian multigrid (seed at THETA0) 3.667, seed after Enzyme tuning only 3.401, exact shifted Laplacian by sparse LU 3.180, direct solve of A by sparse LU 2.523. Runs: `ours` 3.287, `score_only` 3.352, `llm_only` 3.380 (all 45 programs ran). Enzyme tuning of the seed alone is the largest single gain (≈ 1.8× less work than the textbook settings; β tuned to 0.34 with a damped coarse smoother, a regime the textbook β ≥ 0.5 rule excludes). `score_only` and `llm_only` (and the pilot) found the same trade: one line sweep per side, cost per iteration 27 → 16, more iterations. `ours` went the other way: two V-cycles per call, a complex coarse-correction weight and coarse shift scales, cost 32 per iteration but fewer iterations than the exact shifted Laplacian at every frequency (12 / 19 / 35 / 92 / 294 vs 16 / 27 / 60 / 140 / 376), including 32 wavelengths, which no run trained on; its last improvement widened bounds the gradient report flagged. `llm_only` reached 3.380 from 3.667 without tuning. One run per mode: the gaps (0.03–0.09) are within what diffusion showed to be noise, so no mode claim until rounds 2–3. In 2D the sparse direct solve wins by far (682 vs 11 708 matvecs at 32 wavelengths for the best program); LLM programs may not use sparse factorisations. Cost $3.44 (+ $0.39 pilot). | `results/idea2/helmholtz-inclusions-*-sonnet-r1`, `results/idea2/baselines-work/helmholtz_inclusions-runs.md`, `results/idea2/helmholtz-overnight.log` |
 | 0 | | Artemis | Tuning the Jacobi-polynomial seed alone lowers its median iterations at contrast 10⁴ from 480 to 371 | |
 | 15 | 2026-11-30 | Artemis | Strong seed `julia/idea2/seeds/precond_sa_amg.jl`: multilevel smoothed-aggregation AMG in plain Julia within the rules (hierarchy in `prepare`, prolongations as row vectors, dense Cholesky on the coarsest ≤ 100 unknowns; θ = fine SOR weight, coarser-level SOR weight, coarse-correction weight; THETA0 = standard V-cycle with symmetric Gauss–Seidel). Test score (`channels`, untuned): 2.620 at N = 64, 2.690 at N = 128, vs AlgebraicMultigrid.jl 2.598 / 2.679; through `search.py --seed-only` after tuning, 2.560 at N = 64. Use **`--m 10`**: with the default m = 30, AMG reaches round-off within the training iterations (loss ≈ −15), the gradient is noise and the report's check fails (Enzyme −1.8 vs finite differences −126); with m = 10 they agree to 2e-4 and an evaluation takes ~53 s at N = 64. Two bugs found on the way, for anyone writing V-cycles: post-smoothing must repeat the pre-smoothing order (forward, then backward) to keep the preconditioner symmetric, and a 20-step power iteration underestimates ρ(D⁻¹A) at high contrast (Gershgorin bound used instead). `search.py` starts whatever `julia` is first on the PATH; it must be the 1.11 of the Manifest (e.g. `PATH=~/.juliaup/bin:$PATH`). | `julia/idea2/seeds/precond_sa_amg.jl` |
 | 17 (early) | 2026-11-30 | Artemis | The same comparison at N = 128 (programs found at N = 64, unchanged). AMG-PCG Ruge–Stüben 2.623 (14 iterations at 10⁸), smoothed aggregation 2.679; only `score_only`-r1 still beats them (2.527, 1.25× less work than Ruge–Stüben), but its iterations double with the grid (43 → 99 at 10⁸) while AMG's stay flat (12 → 14), so it would lose at N = 256. The other two N = 64 winners fall behind AMG (`ours`-r2 2.737, `ours`-r3 2.780): their dense coarse solves and prepare grow from 24–30 to 175–195 matvecs. With AMG's V-cycle at its operation count, AMG scores ≈ 2.43–2.46, ahead of every program. So the found programs do not beat AMG once the grid grows. | `results/idea2/baselines-work/channels128.*` |

@@ -1,0 +1,38 @@
+
+freq 2.0 (nt = 40, PML 10 nodes per side): V-cycle factor per cycle
+  operator               smoother      | two-grid | full V-cycle
+  Laplacian, no PML      jacobi ω=0.6  |   0.331  |   0.382
+  Laplacian, no PML      jacobi ω=0.8  |   0.236  |   0.254
+  Laplacian, no PML      sor    ω=1.0  |   0.138  |   0.166
+  Laplacian, no PML      sor    ω=1.2  |   0.183  |   0.187
+  stretched Laplacian    jacobi ω=0.6  |   0.959  |   1.030
+  stretched Laplacian    jacobi ω=0.8  |   1.004  |   1.109
+  stretched Laplacian    sor    ω=1.0  |   1.198  |   1.428
+  stretched Laplacian    sor    ω=1.2  |   1.396  |   1.765
+  shifted, β = 0.5       jacobi ω=0.6  |   0.956  |   1.226
+  shifted, β = 0.5       jacobi ω=0.8  |   1.022  |   1.389
+  shifted, β = 0.5       sor    ω=1.0  |   1.342  |   2.543
+  shifted, β = 0.5       sor    ω=1.2  |   1.674  |   4.121
+  shifted, β = 1.0       jacobi ω=0.6  |   0.877  |   1.091
+  shifted, β = 1.0       jacobi ω=0.8  |   0.938  |   1.237
+  shifted, β = 1.0       sor    ω=1.0  |   1.164  |   1.919
+  shifted, β = 1.0       sor    ω=1.2  |   1.406  |   2.815
+
+freq 4.0 (nt = 60, PML 10 nodes per side): V-cycle factor per cycle
+  operator               smoother      | two-grid | full V-cycle
+  Laplacian, no PML      jacobi ω=0.6  |   0.331  |   0.388
+  Laplacian, no PML      jacobi ω=0.8  |   0.236  |   0.255
+  Laplacian, no PML      sor    ω=1.0  |   0.137  |   0.174
+  Laplacian, no PML      sor    ω=1.2  |   0.183  |   0.189
+  stretched Laplacian    jacobi ω=0.6  |   0.973  |   1.194
+  stretched Laplacian    jacobi ω=0.8  |   1.021  |   1.269
+  stretched Laplacian    sor    ω=1.0  |   1.256  |   1.893
+  stretched Laplacian    sor    ω=1.2  |   1.491  |   2.694
+  shifted, β = 0.5       jacobi ω=0.6  |   0.903  |   3.075
+  shifted, β = 0.5       jacobi ω=0.8  |   0.958  |   4.798
+  shifted, β = 0.5       sor    ω=1.0  |   1.346  |  950.746
+  shifted, β = 0.5       sor    ω=1.2  |   1.726  |  3002318.921
+  shifted, β = 1.0       jacobi ω=0.6  |   0.796  |   1.476
+  shifted, β = 1.0       jacobi ω=0.8  |   0.843  |   2.247
+  shifted, β = 1.0       sor    ω=1.0  |   1.141  |   2.853
+  shifted, β = 1.0       sor    ω=1.2  |   1.424  |  29.531

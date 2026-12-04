@@ -1,0 +1,56 @@
+
+freq 2.0 (n = 1600)
+  β = 0.8: exact shifted Laplacian needs 26 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.189    |   25  | 24.1 | 1.6
+     line   ω=0.8     25   |       0.060    |   25  | 35.7 | 1.3
+     line   ω=0.6     10   |       0.138    |   25  | 24.8 | 1.2
+     line   ω=0.6     25   |       0.120    |   25  | 34.2 | 1.3
+  β = 1.0: exact shifted Laplacian needs 29 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.145    |   29  | 24.5 | 1.3
+     line   ω=0.8     25   |       0.054    |   29  | 33.6 | 1.4
+     line   ω=0.6     10   |       0.132    |   29  | 23.5 | 1.3
+     line   ω=0.6     25   |       0.117    |   29  | 36.3 | 1.3
+
+freq 8.0 (n = 10000)
+  β = 0.8: exact shifted Laplacian needs 140 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.582    |  158  | 24.6 | 1.4
+     line   ω=0.8     25   |       0.368    |  139  | 28.7 | 1.7
+     line   ω=0.6     10   |       0.219    |  119  | 23.2 | 1.4
+     line   ω=0.6     25   |       0.188    |  119  | 30.9 | 1.7
+  β = 1.0: exact shifted Laplacian needs 172 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.255    |  176  | 23.5 | 1.5
+     line   ω=0.8     25   |       0.208    |  173  | 29.3 | 1.9
+     line   ω=0.6     10   |       0.145    |  151  | 22.7 | 1.4
+     line   ω=0.6     25   |       0.144    |  151  | 30.2 | 1.9
+
+freq 16.0 (n = 32400)
+  β = 0.8: exact shifted Laplacian needs 334 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.902    |  476  | 27.4 | 3.5
+     line   ω=0.8     25   |       0.857    |  459  | 28.5 | 4.2
+     line   ω=0.6     10   |       0.190    |  266  | 26.2 | 2.6
+     line   ω=0.6     25   |       0.181    |  266  | 28.5 | 2.8
+  β = 1.0: exact shifted Laplacian needs 420 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.333    |  445  | 26.8 | 3.4
+     line   ω=0.8     25   |       0.323    |  444  | 29.0 | 3.6
+     line   ω=0.6     10   |       0.134    |  360  | 25.7 | 3.2
+     line   ω=0.6     25   |       0.134    |  361  | 27.4 | 3.3
+
+freq 32.0 (n = 115600)
+  β = 0.8: exact shifted Laplacian needs 501 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       1.594    | >500  | 29.2 | 9.7
+     line   ω=0.8     25   |       1.594    | >500  | 29.8 | 10.6
+     line   ω=0.6     10   |       0.279    | >500  | 27.1 | 9.8
+     line   ω=0.6     25   |       0.279    | >500  | 30.2 | 10.3
+  β = 1.0: exact shifted Laplacian needs 501 GMRES iterations
+     smoother       coarsest | V-cycle factor | GMRES  | cost | seconds
+     line   ω=0.8     10   |       0.517    | >500  | 28.9 | 9.8
+     line   ω=0.8     25   |       0.517    | >500  | 29.2 | 10.3
+     line   ω=0.6     10   |       0.143    | >500  | 29.1 | 9.8
+     line   ω=0.6     25   |       0.143    | >500  | 30.0 | 10.5

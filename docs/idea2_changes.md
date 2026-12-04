@@ -360,3 +360,94 @@ work and is not a gradient with respect to θ; the second changes the search for
 (no litellm), `summarize.py` used to fall back to Kimi's prices, which understated Sonnet's
 runs (step 13 shown as $3.08; it cost $7.34). It now reads the `PRICES` table from `llm.py`
 directly in that case.
+
+---
+
+# Round 6 (2026-12-02): Helmholtz family (step 18), not yet run end to end
+
+**Status (2026-12-02 evening):** harness, seed and checks run and pass (`check-helmholtz.log`);
+next: the mock search run and the baselines (commands below). The diffusion path is meant to be unchanged:
+the diffusion prompts were checked byte for byte against the previous version, and the
+harness changes give identical numbers for diffusion (see "Diffusion unchanged").
+
+**Go/no-go check (done):** `julia/idea2/check_complex_enzyme.jl` differentiates a complex
+GMRES with a complex shifted-Laplacian Jacobi preconditioner on real Helmholtz problems (up
+to 16 wavelengths, 32 400 unknowns): Enzyme matches finite differences to ~1e-8 in all 8
+cases, on Julia 1.11.9 and 1.12.4 (`results/idea2/check-complex-enzyme*.log`). So the
+harness and the LLM's programs use complex arrays directly.
+
+## What changed
+- **New `julia/idea2/helmholtz.jl`** (included by `harness.jl`): `HelmholtzProblem` (fields
+  in the prompt below), loading from `data/helmholtz/` (families `helmholtz_<medium>`:
+  constant, layered, smooth, inclusions; the level is the frequency in wavelengths, 2–32; the
+  grid grows with it), `matvec!`, and GMRES around the candidate's preconditioner:
+  - training loss: log10 ‖b − A x_m‖/‖b‖ after m flexible-GMRES steps from x = 0 (right
+    preconditioning, no restart), true residual, all loops (no BLAS calls on active vectors);
+  - iterations: restarted flexible GMRES(30) to 1e-8;
+  - work: as for diffusion, **plus GMRES's orthogonalisation** (step j of a cycle: 2j·n
+    complex multiply-adds = 2j·n/nnz(A) matvecs), the same for every method. Without it a
+    method with many iterations would look much cheaper than it is.
+  - only the `precond` frame.
+- **`harness.jl`**: `level(P)` (contrast for diffusion, frequency for Helmholtz) where results
+  are grouped; `iteration_overhead(P, e)` (0 for diffusion); random vectors in the timings
+  use the problem's element type; when problems differ in size (Helmholtz), fixed work
+  (prepare + setup) is computed per size (`fixed_cost_by_size`) and the reported
+  prepare/setup are those of the largest grid. The candidate prelude also imports
+  `HelmholtzProblem`.
+- **`server.jl`**: the problem lists accept both problem types.
+- **`prompts.py`**: `SYSTEM_HELMHOLTZ` (problem, GMRES interface, complex vectors, `P.k2` for
+  shifts, coarsest solves must be iterative when they depend on θ), Helmholtz media in
+  `FAMILIES`, `STRUCTURAL_RULE_HELMHOLTZ`, and the level's name ("frequency (wavelengths)"
+  instead of "contrast level") in the scores table and gradient report.
+- **`search.py`**: default seed `precond_helmholtz_slmg.jl` for Helmholtz families; refuses
+  the `solver` frame for them; passes the level's name to the user prompt.
+- **New seed `julia/idea2/seeds/precond_helmholtz_slmg.jl`**: shifted Laplacian with the real
+  PML, M = A + ((1 − α) − iβ) diag(k2), approximately inverted by one geometric multigrid
+  V-cycle (every other node, bilinear interpolation, Galerkin coarse operators for A and
+  diag(k2) kept separately so θ only combines them), **alternating line Gauss–Seidel**
+  smoothing (x-lines then y-lines; the lines' tridiagonal factors are computed once in setup),
+  and an exact coarsest solve (≤ 10 x 10) by Gaussian elimination written as loops, so Enzyme
+  differentiates it although the matrix depends on θ. θ = (α, β, finest / other smoother
+  weights, coarse-correction weight); THETA0 = (1, 1, 0.8, 0.8, 1).
+  How it got there (2026-12-02, logs in `results/idea2/`): damped Jacobi and SOR do not
+  converge on this operator, even on two grids, because the PML's complex stretching makes it
+  strongly anisotropic (`diagnose_helmholtz_mg.jl`: the plain Laplacian gives textbook factors
+  0.14–0.33, the stretched one ~1); replacing the PML by a damping layer in M made multigrid
+  converge but M a ~10× worse preconditioner (`tests/precond_helmholtz_slmg_damped.jl`); line
+  smoothing fixes it (`sweep_helmholtz_mg.jl`, `sweep-helmholtz-mg4.log`): with β ≥ 0.8 one
+  V-cycle needs about as many GMRES iterations as the exact shifted Laplacian (ω = 0.6: fewer),
+  at ~25 matvecs per cycle. With the textbook β = 0.5 the V-cycle diverges from 8 wavelengths
+  on, hence β = 1 to start. `check-helmholtz.log`: Enzyme = finite differences (≤ 3e-5) on all
+  5 parameters; 15 tuning steps took iterations at 2/4/8/16 wavelengths from 24/58/127/310 to
+  16/32/73/176 (exact shifted Laplacian, β = 0.5: 16/28/65/146), with β tuned down to 0.34 and
+  the coarse smoother weight to 0.37 — a combination the textbook rule (β ≥ 0.5) says fails.
+- **BLAS bug (Apple M-series):** `LinearAlgebra.norm` (dznrm2) returned NaN for 5 of 8
+  right-hand sides at 16 wavelengths (all entries finite; `dot` was fine). The Helmholtz code
+  uses its own loops (`cnorm`, `cdot` in `helmholtz.jl`), and the Helmholtz prompt asks for
+  loops too. The Helmholtz test split has 8 instances (not 16): `search.py` and the baselines
+  use 1–8.
+- **New tests** `julia/idea2/tests/precond_{identity,exact,exact_shifted}_helmholtz.jl` and
+  **`julia/idea2/check_helmholtz.jl`** (problems, GMRES, the seed: Enzyme vs finite
+  differences, tuning, iterations by frequency).
+- **New `julia/idea2/helmholtz_baselines.jl`**: no preconditioner, exact shifted Laplacian
+  (sparse LU), textbook shifted-Laplacian multigrid, and any run folders, on the test split.
+
+## Diffusion unchanged
+Work is `fixed + e·(1 + cost) + 0`, the same numbers in the same order, and the same timings. Prompts:
+identical output for every mode × frame × flag combination and for user prompts (checked
+with a script against the previous `prompts.py`).
+
+## How to check (in this order)
+```
+julia +1.11 --project=julia julia/idea2/check_helmholtz.jl inclusions 2,4,8,16
+julia +1.11 --project=julia julia/idea2/check_harness.jl channels 64        # diffusion still runs
+JULIAUP_CHANNEL=1.11 python/.venv/bin/python python/idea2/search.py --family helmholtz_inclusions \
+    --mode ours --model mock --iterations 3 --tune-steps 3 --m 20 --levels 2,4,8,16 --maxit 1000 --name mock-helmholtz
+JULIAUP_CHANNEL=1.11 python/.venv/bin/python python/idea2/search.py --family helmholtz_inclusions \
+    --mode ours --model mock --seed-only --m 20 --levels 2,4,8,16 --maxit 1000 --name helmholtz-inclusions-seed-tuned
+OPENBLAS_NUM_THREADS=1 julia +1.11 --project=julia julia/idea2/helmholtz_baselines.jl inclusions \
+    results/idea2/helmholtz-inclusions-seed-tuned
+```
+Training on 32 wavelengths (115 600 unknowns) would make each evaluation slow; search with
+`--levels 2,4,8,16` and let the test split (all frequencies, including 32) show how the
+programs extend.

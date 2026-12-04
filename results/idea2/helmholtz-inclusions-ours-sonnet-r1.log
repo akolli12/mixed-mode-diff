@@ -1,0 +1,22 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.210 (cost 26.1 matvecs per iteration; 376 s)
+[1] score 3.257 (cost 25.7 matvecs per iteration)   best 3.210 (iteration 0); 403 s
+[2] score 3.231 (cost 26.3 matvecs per iteration)   best 3.210 (iteration 0); 396 s
+[3] score 3.225 (cost 25.9 matvecs per iteration)   best 3.210 (iteration 0); 402 s
+[4] score 3.159 (cost 15.5 matvecs per iteration)  NEW BEST   best 3.159 (iteration 4); 279 s
+[5] score 3.156 (cost 15.6 matvecs per iteration)  NEW BEST   best 3.156 (iteration 5); 274 s
+[6] score 3.143 (cost 15.4 matvecs per iteration)  NEW BEST   best 3.143 (iteration 6); 284 s
+[7] score 3.143 (cost 15.5 matvecs per iteration)   best 3.143 (iteration 6); 276 s
+[8] score 3.180 (cost 15.5 matvecs per iteration)   best 3.143 (iteration 6); 278 s
+[9] score 3.141 (cost 15.5 matvecs per iteration)  NEW BEST   best 3.141 (iteration 9); 273 s
+[10] score 3.146 (cost 15.5 matvecs per iteration)   best 3.141 (iteration 9); 275 s
+[11] score 3.136 (cost 15.4 matvecs per iteration)  NEW BEST   best 3.136 (iteration 11); 276 s
+[12] score 3.161 (cost 15.8 matvecs per iteration)   best 3.136 (iteration 11); 277 s
+[13] score 3.122 (cost 31.7 matvecs per iteration)  NEW BEST   best 3.122 (iteration 13); 519 s
+[14] score 3.100 (cost 31.4 matvecs per iteration)  NEW BEST   best 3.100 (iteration 14); 523 s
+[15] score 3.223 (cost 28.7 matvecs per iteration)   best 3.100 (iteration 14); 483 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.359 (mean log10 work; iterations only: 1.660); cost per iteration 34.1 matvecs; median iterations by contrast {'16': 92, '2': 12, '32': 294, '4': 19, '8': 35}
+  start: test score 3.399 (mean log10 work; iterations only: 1.835); cost per iteration 27.9 matvecs; median iterations by contrast {'16': 140, '2': 16, '32': 438, '4': 28, '8': 58}
+LLM calls 15, tokens 138484 in / 87562 out. Results in results/idea2/helmholtz-inclusions-ours-sonnet-r1

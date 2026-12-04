@@ -17,8 +17,8 @@ include("harness.jl")
 
 const DATADIR = joinpath(@__DIR__, "..", "..", "data", "diffusion")
 const CONFIG = Dict{String,Any}()
-const TRAIN = DiffusionProblem[]
-const VAL = DiffusionProblem[]
+const TRAIN = Union{DiffusionProblem,HelmholtzProblem}[]
+const VAL = Union{DiffusionProblem,HelmholtzProblem}[]
 
 clean(x::AbstractFloat) = isfinite(x) ? x : nothing
 clean(x::AbstractVector) = map(clean, x)

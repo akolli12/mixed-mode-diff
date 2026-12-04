@@ -1,0 +1,98 @@
+channels N=64: contrast levels [0.0, 2.0, 4.0, 6.0, 8.0], 10 training problems, m = 30
+
+=== precond: seeds/precond_jacobi_poly.jl
+cost of one precond! call: 2.5 matvecs (limit 50)
+┌ Warning: Using fallback BLAS replacements for (["dasum_64_"]), performance may be degraded
+└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/87Nz4/src/compiler.jl:6603
+loss -1.076, gradient [-3.58e-15, 0.813, 2.58] (4.7 s incl. compile)
+  c0     enzyme -3.576394e-15   finite diff -1.850372e-12   rel diff 1.0e+00
+  c1     enzyme +8.129450e-01   finite diff +8.129449e-01   rel diff 7.6e-08
+  c2     enzyme +2.581933e+00   finite diff +2.581931e+00   rel diff 7.5e-07
+tuning (7.0 s): loss -1.076 -> -1.245, θ [1.0, 0.0, 0.0] -> [1.23, -0.08, -0.083]
+  score (mean log10 work): 3.371 -> 3.228; iterations only: 2.807 -> 2.665; cost per iteration 3.7 matvecs
+  work before the first iteration: prepare 0.0 + setup/init 0.2 matvecs
+  contrast 0    median effective iterations to 1e-8:     194 ->     151   (converged 2 -> 2 of 2; residual at cap 9.7e-09 -> 8.9e-09)
+  contrast 2    median effective iterations to 1e-8:     372 ->     288   (converged 2 -> 2 of 2; residual at cap 9.4e-09 -> 9.2e-09)
+  contrast 4    median effective iterations to 1e-8:     480 ->     371   (converged 2 -> 2 of 2; residual at cap 9.0e-09 -> 8.8e-09)
+  contrast 6    median effective iterations to 1e-8:    1045 ->     499   (converged 0 -> 1 of 2; residual at cap 4.6e-04 -> 2.2e-08)
+  contrast 8    median effective iterations to 1e-8:    4080 ->    4428   (converged 0 -> 0 of 2; residual at cap 1.3e-01 -> 1.6e-01)
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "c2", "relative_difference" => 0.0057591779099787485, "finite_difference" => 0.561427332464633, "enzyme" => 0.5646794217164017)
+  params: [("c0", 1.23, nothing, 0.1), ("c1", -0.08, nothing, 0.48), ("c2", -0.083, nothing, 1.0)]
+
+=== solver: seeds/solver_jacobi_momentum.jl
+cost of one step! call: 0.2 matvecs (limit 50)
+┌ Warning: Using fallback BLAS replacements for (["dasum_64_"]), performance may be degraded
+└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/87Nz4/src/compiler.jl:6603
+loss -0.988, gradient [-0.195, -0.154] (1.0 s incl. compile)
+  omega  enzyme -1.947114e-01   finite diff -1.947114e-01   rel diff 2.4e-10
+  beta   enzyme -1.543041e-01   finite diff -1.543041e-01   rel diff 2.2e-11
+tuning (2.0 s): loss -0.988 -> -1.082, θ [0.8, 0.0] -> [1.141, 0.226]
+  score (mean log10 work): 3.503 -> 3.471; iterations only: 3.424 -> 3.388; cost per iteration 1.2 matvecs
+  work before the first iteration: prepare 0.0 + setup/init 0.4 matvecs
+  contrast 0    median effective iterations to 1e-8:    1843 ->    1598   (converged 0 -> 0 of 2; residual at cap 6.8e-03 -> 3.3e-03)
+  contrast 2    median effective iterations to 1e-8:    2803 ->    2576   (converged 0 -> 0 of 2; residual at cap 3.8e-02 -> 2.8e-02)
+  contrast 4    median effective iterations to 1e-8:    2958 ->    2778   (converged 0 -> 0 of 2; residual at cap 4.5e-02 -> 3.7e-02)
+  contrast 6    median effective iterations to 1e-8:    2959 ->    2781   (converged 0 -> 0 of 2; residual at cap 4.5e-02 -> 3.7e-02)
+  contrast 8    median effective iterations to 1e-8:    2959 ->    2781   (converged 0 -> 0 of 2; residual at cap 4.5e-02 -> 3.7e-02)
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "omega", "relative_difference" => 4.975339142255964e-8, "finite_difference" => -0.1380991895372219, "enzyme" => -0.13809919640812526)
+  params: [("omega", 1.141, nothing, 1.0), ("beta", 0.226, nothing, 0.72)]
+
+=== precond: tests/precond_block_jacobi_prepare.jl
+cost of one precond! call: 1.9 matvecs (limit 50)
+┌ Warning: Using fallback BLAS replacements for (["dasum_64_"]), performance may be degraded
+└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/87Nz4/src/compiler.jl:6603
+loss -1.168, gradient [-8.11e-16, 1.93] (1.8 s incl. compile)
+  block_weight enzyme -8.106515e-16   finite diff -1.168656e-11   rel diff 1.0e+00
+  jacobi_weight enzyme +1.927229e+00   finite diff +1.927219e+00   rel diff 4.8e-06
+tuning (5.2 s): loss -1.168 -> -1.173, θ [1.0, 0.0] -> [1.784, -0.008]
+  score (mean log10 work): 2.859 -> 2.860; iterations only: 2.336 -> 2.338; cost per iteration 2.9 matvecs
+  work before the first iteration: prepare 73.7 + setup/init 0.2 matvecs
+  contrast 0    median effective iterations to 1e-8:      96 ->      96   (converged 2 -> 2 of 2; residual at cap 7.5e-09 -> 8.8e-09)
+  contrast 2    median effective iterations to 1e-8:     186 ->     186   (converged 2 -> 2 of 2; residual at cap 8.7e-09 -> 8.6e-09)
+  contrast 4    median effective iterations to 1e-8:     237 ->     238   (converged 2 -> 2 of 2; residual at cap 8.8e-09 -> 6.8e-09)
+  contrast 6    median effective iterations to 1e-8:     305 ->     306   (converged 2 -> 2 of 2; residual at cap 7.7e-09 -> 9.4e-09)
+  contrast 8    median effective iterations to 1e-8:     374 ->     376   (converged 2 -> 2 of 2; residual at cap 8.7e-09 -> 9.1e-09)
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "jacobi_weight", "relative_difference" => 0.00016176436548598613, "finite_difference" => 0.22054919479430612, "enzyme" => 0.22051351779375178)
+  params: [("block_weight", 1.784, nothing, 0.0), ("jacobi_weight", -0.008, nothing, 1.0)]
+
+=== solver: tests/solver_block_jacobi_prepare.jl
+cost of one step! call: 2.1 matvecs (limit 50)
+┌ Warning: Using fallback BLAS replacements for (["dasum_64_"]), performance may be degraded
+└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/87Nz4/src/compiler.jl:6603
+loss -1.099, gradient [-0.211, -0.168] (1.6 s incl. compile)
+  omega  enzyme -2.111811e-01   finite diff -2.111811e-01   rel diff 5.5e-11
+  beta   enzyme -1.683185e-01   finite diff -1.683185e-01   rel diff 1.1e-10
+tuning (4.3 s): loss -1.099 -> -1.372, θ [0.8, 0.0] -> [1.5, 0.686]
+  score (mean log10 work): 3.863 -> 3.738; iterations only: 3.370 -> 3.248; cost per iteration 3.0 matvecs
+  work before the first iteration: prepare 67.2 + setup/init 0.4 matvecs
+  contrast 0    median effective iterations to 1e-8:    1349 ->     537   (converged 0 -> 0 of 2; residual at cap 1.2e-03 -> 4.2e-08)
+  contrast 2    median effective iterations to 1e-8:    2451 ->    1864   (converged 0 -> 0 of 2; residual at cap 2.4e-02 -> 7.1e-03)
+  contrast 4    median effective iterations to 1e-8:    2791 ->    2571   (converged 0 -> 0 of 2; residual at cap 3.7e-02 -> 2.8e-02)
+  contrast 6    median effective iterations to 1e-8:    2797 ->    2603   (converged 0 -> 0 of 2; residual at cap 3.8e-02 -> 2.9e-02)
+  contrast 8    median effective iterations to 1e-8:    2797 ->    2603   (converged 0 -> 0 of 2; residual at cap 3.8e-02 -> 2.9e-02)
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "omega", "relative_difference" => 1.0743560618311572e-6, "finite_difference" => -0.18105689784923365, "enzyme" => -0.18105709236901837)
+  params: Tuple{String, Float64, Any, Float64}[("omega", 1.5, "upper", 1.0), ("beta", 0.686, nothing, 0.65)]
+
+=== precond: tests/precond_twolevel_index.jl
+cost of one precond! call: 2.8 matvecs (limit 50)
+┌ Warning: Using fallback BLAS replacements for (["dasum_64_"]), performance may be degraded
+└ @ Enzyme.Compiler ~/.julia/packages/Enzyme/87Nz4/src/compiler.jl:6603
+loss -2.279, gradient [-0.563, 0.394] (1.3 s incl. compile)
+  smoother_weight enzyme -5.630724e-01   finite diff -5.630479e-01   rel diff 4.3e-05
+  coarse_weight enzyme +3.941506e-01   finite diff +3.941887e-01   rel diff 9.6e-05
+tuning (3.7 s): loss -2.279 -> -2.374, θ [0.7, 1.0] -> [0.929, 0.842]
+  score (mean log10 work): 2.458 -> 2.447; iterations only: 1.834 -> 1.819; cost per iteration 3.8 matvecs
+  work before the first iteration: prepare 25.7 + setup/init 0.2 matvecs
+  contrast 0    median effective iterations to 1e-8:      43 ->      43   (converged 2 -> 2 of 2; residual at cap 9.1e-09 -> 7.0e-09)
+  contrast 2    median effective iterations to 1e-8:      66 ->      63   (converged 2 -> 2 of 2; residual at cap 7.6e-09 -> 9.0e-09)
+  contrast 4    median effective iterations to 1e-8:      74 ->      72   (converged 2 -> 2 of 2; residual at cap 9.0e-09 -> 8.7e-09)
+  contrast 6    median effective iterations to 1e-8:      82 ->      78   (converged 2 -> 2 of 2; residual at cap 8.7e-09 -> 8.1e-09)
+  contrast 8    median effective iterations to 1e-8:      87 ->      83   (converged 2 -> 2 of 2; residual at cap 7.7e-09 -> 9.0e-09)
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "coarse_weight", "relative_difference" => 0.0002332342507582813, "finite_difference" => 0.05332080204589751, "enzyme" => 0.0533083658085825)
+  params: [("smoother_weight", 0.929, nothing, 0.91), ("coarse_weight", 0.842, nothing, 1.0)]
+
+=== precond: tests/precond_twolevel_dense.jl
+cost of one precond! call: 105.7 matvecs (limit 50) -> the server would reject this program
+  at THETA0: score (mean log10 work) 4.280, iterations only 1.555, cost per iteration 107.0
+  work before the first iteration: prepare 15168.0 + setup 1.0 matvecs
+  median iterations by contrast: Dict("4" => 38.0, "0" => 25.0, "2" => 34.0, "6" => 42.0, "8" => 44.0)

@@ -1,0 +1,11 @@
+Enzyme on complex GMRES + shifted-Laplacian Jacobi (m = 10, ν = 3); julia 1.11.9
+constant   freq  2  n =   1600  θ = (β 0.50, ω 0.70)  loss  -0.333  Enzyme [-0.015865, -0.010847]  FD [-0.015865, -0.010847]  rel err 1.3e-08  primal 0.001 s  gradient 0.016 s  PASS
+constant   freq  2  n =   1600  θ = (β 1.00, ω 0.50)  loss  -0.334  Enzyme [-0.0066266, -0.064783]  FD [-0.0066266, -0.064783]  rel err 1.6e-08  primal 0.001 s  gradient 0.016 s  PASS
+constant   freq  8  n =  10000  θ = (β 0.50, ω 0.70)  loss  -0.379  Enzyme [0.00048815, -0.061788]  FD [0.00048815, -0.061788]  rel err 1.7e-08  primal 0.004 s  gradient 0.097 s  PASS
+constant   freq  8  n =  10000  θ = (β 1.00, ω 0.50)  loss  -0.377  Enzyme [-4.9262e-5, 0.0088239]  FD [-4.9263e-5, 0.0088239]  rel err 2.7e-08  primal 0.008 s  gradient 0.094 s  PASS
+inclusions freq  8  n =  10000  θ = (β 0.50, ω 0.70)  loss  -0.250  Enzyme [0.0060525, -0.095325]  FD [0.0060525, -0.095325]  rel err 5.1e-09  primal 0.004 s  gradient 0.167 s  PASS
+inclusions freq  8  n =  10000  θ = (β 1.00, ω 0.50)  loss  -0.208  Enzyme [0.0086554, -0.27883]  FD [0.0086554, -0.27883]  rel err 1.0e-09  primal 0.004 s  gradient 0.095 s  PASS
+layered    freq 16  n =  32400  θ = (β 0.50, ω 0.70)  loss  -0.318  Enzyme [5.2299e-6, -0.027426]  FD [5.2295e-6, -0.027426]  rel err 1.6e-08  primal 0.015 s  gradient 0.317 s  PASS
+layered    freq 16  n =  32400  θ = (β 1.00, ω 0.50)  loss  -0.307  Enzyme [2.1963e-5, -0.084818]  FD [2.1963e-5, -0.084818]  rel err 1.1e-08  primal 0.016 s  gradient 0.307 s  PASS
+
+ALL PASS: complex arithmetic works under Enzyme for this setup.

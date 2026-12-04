@@ -1,0 +1,39 @@
+helmholtz_inclusions: frequencies available [2.0, 4.0, 8.0, 16.0, 32.0]; using [2.0, 4.0, 8.0, 16.0]
+
+=== 1. problems
+freq    2: N =  20, nt =  40, n =   1600, nnz/n = 4.90 | matvec! err 0.0e+00 | ‖A - Aᵀ‖ 0.0e+00 | shift err 5.8e-17
+freq    4: N =  40, nt =  60, n =   3600, nnz/n = 4.93 | matvec! err 0.0e+00 | ‖A - Aᵀ‖ 0.0e+00 | shift err 4.2e-17
+freq    8: N =  80, nt = 100, n =  10000, nnz/n = 4.96 | matvec! err 0.0e+00 | ‖A - Aᵀ‖ 0.0e+00 | shift err 3.7e-17
+freq   16: N = 160, nt = 180, n =  32400, nnz/n = 4.98 | matvec! err 0.0e+00 | ‖A - Aᵀ‖ 0.0e+00 | shift err 2.5e-17
+
+=== 2. GMRES (restart 30, tolerance 1.0e-8)
+exact inverse of A (must be 1)     iterations 2: 1, 4: 1, 8: 1, 16: 1
+                                   work       2: 9328, 4: 246, 8: 342, 16: 474  (cost/iteration 9.2, prepare+setup at the largest 465)
+no preconditioner                  iterations 2: 3384, 4: 6030, 8: 8398, 16: 9573
+                                   work       2: 25002, 4: 44285, 8: 61404, 16: 69795  (cost/iteration 1.1, prepare+setup at the largest 0)
+exact shifted Laplacian, β = 0.5   iterations 2: 16, 4: 28, 8: 65, 16: 146
+                                   work       2: 1085, 4: 632, 8: 1249, 16: 2756  (cost/iteration 8.9, prepare+setup at the largest 591)
+
+=== 3. starting program seeds/precond_helmholtz_slmg.jl (m = 20)
+freq    2: 3 levels, grid sides [40, 20, 10], prepare 0.24 s
+freq    4: 4 levels, grid sides [60, 30, 15, 7], prepare 0.00 s
+freq    8: 5 levels, grid sides [100, 50, 25, 12, 6], prepare 0.00 s
+freq   16: 6 levels, grid sides [180, 90, 45, 22, 11, 5], prepare 0.02 s
+cost of one precond! call at the largest frequency: 24.4 matvecs (limit 50)
+training loss -2.756 (log10 |r|/|b| after 20 GMRES steps); gradient 23.2 s incl. compile
+  shift_real_alpha           enzyme +2.938585e-01   finite diff +2.938512e-01   rel diff 2.5e-05
+  shift_imag_beta            enzyme +2.003158e+00   finite diff +2.003157e+00   rel diff 5.2e-07
+  fine_smoother_weight       enzyme +3.265431e-01   finite diff +3.265467e-01   rel diff 1.1e-05
+  coarse_smoother_weight     enzyme +1.015289e+00   finite diff +1.015291e+00   rel diff 1.4e-06
+  coarse_correction_weight   enzyme +3.360237e-01   finite diff +3.360133e-01   rel diff 3.1e-05
+tuning 15 steps (130 s): loss -2.756 -> -4.747
+  θ [1.0, 1.0, 0.8, 0.8, 1.0]
+ -> [1.0, 0.336, 0.945, 0.37, 1.001]
+score (mean log10 work): 3.497 -> 3.309; cost per iteration 25.8 matvecs
+  iterations before: 2: 24, 4: 58, 8: 127, 16: 310
+  iterations after:  2: 16, 4: 32, 8: 73, 16: 176
+  work before:       2: 1432, 4: 1824, 8: 3970, 16: 9557
+  work after:        2: 1097, 4: 1131, 8: 2439, 16: 5736
+  gradient check: Dict{String, Any}("agrees" => true, "param" => "shift_real_alpha", "relative_difference" => 0.0013547054307223505, "finite_difference" => -3.1772581943045886, "enzyme" => -3.1815682821346103)
+  params: Tuple{String, Float64, Any, Float64}[("shift_real_alpha", 1.0, "upper", 1.0), ("shift_imag_beta", 0.336, nothing, 0.06), ("fine_smoother_weight", 0.945, nothing, 0.08), ("coarse_smoother_weight", 0.37, nothing, 0.23), ("coarse_correction_weight", 1.001, nothing, 0.12)]
+  training loss by frequency: Dict("4" => -5.034698720716687, "2" => -10.612386998364585, "16" => -1.0953807627691061, "8" => -2.2440497289635766)
