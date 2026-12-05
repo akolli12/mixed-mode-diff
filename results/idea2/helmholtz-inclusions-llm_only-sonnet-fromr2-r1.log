@@ -1,0 +1,22 @@
+Starting Julia (helmholtz_inclusions, N=64) ...
+levels (frequency (wavelengths)) [2.0, 4.0, 8.0, 16.0]; 16 training and 16 validation problems
+[0] starting program: score 3.031 (cost 20.5 matvecs per iteration; 7 s)
+[1] score 3.031 (cost 20.3 matvecs per iteration)  NEW BEST   best 3.031 (iteration 1); 36 s
+[2] score 3.129 (cost 19.2 matvecs per iteration)   best 3.031 (iteration 1); 32 s
+[3] score 3.135 (cost 19.2 matvecs per iteration)   best 3.031 (iteration 1); 37 s
+[4] score 3.143 (cost 20.1 matvecs per iteration)   best 3.031 (iteration 1); 37 s
+[5] score 3.141 (cost 19.7 matvecs per iteration)   best 3.031 (iteration 1); 32 s
+[6] score 3.034 (cost 20.5 matvecs per iteration)   best 3.031 (iteration 1); 32 s
+[7] score 3.047 (cost 21.4 matvecs per iteration)   best 3.031 (iteration 1); 30 s
+[8] score 3.038 (cost 20.7 matvecs per iteration)   best 3.031 (iteration 1); 32 s
+[9] score 3.035 (cost 20.6 matvecs per iteration)   best 3.031 (iteration 1); 36 s
+[10] score 3.047 (cost 20.7 matvecs per iteration)   best 3.031 (iteration 1); 32 s
+[11] score 3.128 (cost 19.2 matvecs per iteration)   best 3.031 (iteration 1); 37 s
+[12] score 3.026 (cost 20.2 matvecs per iteration)  NEW BEST   best 3.026 (iteration 12); 32 s
+[13] score 3.141 (cost 19.8 matvecs per iteration)   best 3.026 (iteration 12); 33 s
+[14] score 3.130 (cost 19.4 matvecs per iteration)   best 3.026 (iteration 12); 37 s
+[15] score 3.130 (cost 19.4 matvecs per iteration)   best 3.026 (iteration 12); 33 s
+Scoring the best and the starting program on the test instances ...
+  best: test score 3.242 (mean log10 work; iterations only: 1.755); cost per iteration 22.3 matvecs; median iterations by contrast {'16': 112, '2': 14, '32': 404, '4': 22, '8': 42}
+  start: test score 3.232 (mean log10 work; iterations only: 1.755); cost per iteration 21.8 matvecs; median iterations by contrast {'16': 112, '2': 14, '32': 404, '4': 22, '8': 42}
+LLM calls 15, tokens 118376 in / 86057 out. Results in results/idea2/helmholtz-inclusions-llm_only-sonnet-fromr2-r1
